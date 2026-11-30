@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Copy `.env.example` to `.env.local` to enable Supabase Google authentication. Data operations call relative `/api` endpoints; during development Vite proxies them to a separately running API on port 3001. Start the real API with `npm run api` (code in `server/`, reads `.env.local`) or the in-memory mock with `npm run mock-api`. If no API is running, read failures retain fixtures and missing capabilities produce explicit errors. Each route can also be opened directly:
+Copy `.env.example` to `.env.local` to enable Supabase Google authentication. Data operations call relative `/api` endpoints; during development Vite proxies them to a separately running API on port 3001. Start the API with `npm run api` (code in `server/`, reads `.env.local`). If no API is running, read failures retain fixtures and missing capabilities produce explicit errors. Each route can also be opened directly:
 
 - `/login`
 - `/library`
@@ -47,7 +47,7 @@ Workflow state is session-scoped and no IndexedDB or durable browser database is
 
 Tests use Vitest and live in `src/__tests__/`; they are written by hand by the team. Run them with `npm test` (watch mode) or `npm run test:run` (once). CI only installs dependencies and builds the app.
 
-Run `npm run test:server` for the beat route and worker orchestration tests.
+Run `npm run test:server` for the beat worker and generation helper tests.
 These use Node's test runner with mocked Supabase and worker calls.
 
 ## Team contribution rules
