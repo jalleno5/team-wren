@@ -104,10 +104,24 @@ export const GUEST_GENERATION_LIMIT_PER_HOUR = 2
   `percussion`, `rhythmic`, `melodic`, `ambient`, or `transition` for every
   selected sound. Unsupported length and advanced controls are not shown.
 
-## Leftover files
+## API server settings
 
-`index.html` loads `src/main.tsx`. The older JSX entry files (`src/App.jsx`,
-`src/main.jsx`, `src/App.css`, `src/index.css`) are no longer used.
+The Node API reads these from `.env.local` locally, or from the host's
+environment when deployed:
+
+| Variable | Purpose |
+| --- | --- |
+| `PORT` / `API_PORT` | Listening port. Hosts usually set `PORT`; the default is 3001. |
+| `CORS_ORIGIN` | Comma-separated list of sites allowed to call the API, such as `https://encore.vercel.app`. Leave it blank locally to allow any origin. |
+| `TRUST_PROXY` | Set to `true` behind a hosting proxy (Render, Railway, Fly). The guest limit then uses the client IP from `X-Forwarded-For` instead of the proxy's IP, so all guests do not share one hourly limit. |
+| `DEV_FAKE_GENERATION` | Local development only. When `true`, the Python services are skipped: classify returns `percussion` without saving it, and the worker finishes every beat with `server/placeholder-beat.wav` through the normal lease, upload and completion path. Only `npm run api` and `npm run dev` are needed. The server refuses to start with this set when `NODE_ENV=production`. |
+
+Request bodies larger than 1 MB are rejected with `413`. Audio and images never
+pass through the API, because the browser uploads them directly to Supabase
+Storage with signed URLs.
+
+When a user changes or removes their profile photo, the API deletes the previous
+file from the `avatars` bucket after the profile update succeeds.
 
 
 ## Real generation after the background-worker merge
@@ -147,8 +161,10 @@ Legacy `sound_ids` requests derive those categories from `sounds.classification`
 This preserves the merged manual-category UI rather than silently ignoring it.
 `POST /api/classify` returns an existing database classification or forwards a
 signed sound URL to the classifier. It returns the suggested category for review;
-the confirmed per-beat category is saved when creating the beat. It does not
-modify a shared community sound's global classification.
+the confirmed per-beat category is saved when creating the beat. When the caller
+owns the sound, the classifier's suggestion (never a manual override) is saved to
+`sounds.classification` so later visits skip the classifier. It never modifies
+a community sound owned by someone else.
 
 Before issuing sample URLs the background worker rechecks public visibility or
 ownership. Only the trusted Node service may submit the signed sample manifest

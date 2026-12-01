@@ -30,3 +30,7 @@ lerna-debug.log*
 *.njsproj
 *.sln
 *.sw?
+# vite cache and python bytecode
+.vite/
+__pycache__/
+*.pyc

@@ -50,6 +50,9 @@ Workflow state is session-scoped and no IndexedDB or durable browser database is
 
 Tests use Vitest and live in `src/__tests__/`; they are written by hand by the team. Run them with `npm test` (watch mode) or `npm run test:run` (once). CI only installs dependencies and builds the app.
 
+Run `npm run test:server` for the beat worker and generation helper tests.
+These use Node's test runner with mocked Supabase and worker calls.
+
 ## Team contribution rules
 
 - Main is protected; use a feature branch and a pull request.

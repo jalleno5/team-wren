@@ -5,6 +5,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { HttpError, matchPath } from './http.js'
 import { admin } from './supabase.js'
 import { BEAT_BUCKET } from './worker.js'
+import { FAKE_CATEGORY, FAKE_GENERATION } from './dev-fake.js'
 
 const MIN_SPEED = 60                       // slowest beat (BPM)
 const MAX_SPEED = 200                      // fastest beat (BPM)
@@ -170,6 +171,7 @@ const routes = {
   'GET /api/health': async () => reply(200, { status: 'ok' }),
 
   'POST /api/classify': async ({ body, user }) => {
+    if (!body.sound_id) throw new HttpError(400, 'sound_id is required')
     // Classification needs a signed Storage URL. Use the trusted server client
     // after enforcing the same visibility rule explicitly; this avoids a second
     // user-scoped RLS/storage lookup rejecting a sound the user just uploaded.
@@ -179,6 +181,8 @@ const routes = {
     }
     const saved = sound.classification?.toLowerCase()
     if (SOUND_CATEGORIES.includes(saved)) return reply(200, { sound_id: sound.id, category: saved })
+    // dev flag: skip the python classifier and don't save the guess so it can't stick around later
+    if (FAKE_GENERATION) return reply(200, { sound_id: sound.id, category: FAKE_CATEGORY })
     if (!process.env.CLASSIFY_WORKER_URL) throw new HttpError(503, 'Sound classification is not configured')
     const signed = await admin.storage.from(BUCKETS[sound.visibility]).createSignedUrl(sound.storage_path, 120)
     failIf(signed.error)
@@ -193,6 +197,17 @@ const routes = {
     } catch { throw new HttpError(503, 'Sound classification is temporarily unavailable') }
     const category = result.role_suggestions?.[0]?.role_id
     if (result.status !== 'ok' || !SOUND_CATEGORIES.includes(category)) throw new HttpError(422, 'This recording could not be classified. Try another sound.')
+
+    // save it on the owner's own sound so the next visit skips the classifier
+    // other people's sounds are left alone so nobody changes a community sound they don't own
+    // uses admin because users are only allowed to update a sound's title and visibility
+    // the database enum is capitalized ("Percussion") so turn "percussion" into that
+    if (user && sound.user_id === user.id) {
+      const { error: saveError } = await admin
+        .from('sounds').update({ classification: category[0].toUpperCase() + category.slice(1) })
+        .eq('id', sound.id).eq('user_id', user.id)
+      if (saveError) console.error(`could not save classification for sound ${sound.id}:`, saveError)
+    }
     return reply(200, { sound_id: sound.id, category })
   },
 
@@ -417,7 +432,8 @@ const routes = {
     if (body.prompt != null && (typeof body.prompt !== 'string' || body.prompt.length > 1600)) throw new HttpError(400, 'prompt must be text up to 1600 characters')
     const duration = body.duration ?? 10
     if (!Number.isFinite(duration) || duration < 1 || duration > 30) throw new HttpError(400, 'duration must be between 1 and 30 seconds')
-    if (!process.env.MUSIC_WORKER_URL || !process.env.MUSIC_API_KEY) throw new HttpError(503, 'Music generation is not configured')
+    const musicConfigured = process.env.MUSIC_WORKER_URL && process.env.MUSIC_API_KEY
+    if (!musicConfigured && !FAKE_GENERATION) throw new HttpError(503, 'Music generation is not configured')
 
     // members can use their own or public sounds (rls), guests only public ones
     let soundQuery = db.from('sounds').select('id').in('id', soundIds)
