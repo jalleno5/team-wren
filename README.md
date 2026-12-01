@@ -9,17 +9,17 @@ Use Node.js 22.12+ and npm.
 ```sh
 npm ci
 npm run api
-npm run music-worker
 npm run dev
 ```
 
-Copy `.env.example` to `.env.local`. Before starting the API, fill in `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `SUPABASE_SECRET_KEY` from **Supabase Dashboard → Project Settings → API**. Set one shared `MUSIC_API_KEY`; `npm run api` and `npm run music-worker` load the same value from `.env.local`. Install `Pattern_Testing/requirements.txt` into a dedicated Python environment and set `MUSIC_PYTHON` to that environment's absolute Python executable. The music-worker launcher verifies that this interpreter contains `uvicorn` before starting and prints the exact install command if it does not. Install `classify/classify_requirements.txt` into `classify/.venv`; when `CLASSIFY_WORKER_URL` is the default local URL, `npm run api` starts and supervises the classifier automatically behind `POST /api/classify`. Data operations call relative `/api` endpoints; during development Vite proxies them to the real API on port 3001. The UI reports API failures and does not substitute fixture records. Each route can also be opened directly:
+Copy `.env.example` to `.env.local`. Before starting the API, fill in `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `SUPABASE_SECRET_KEY` from **Supabase Dashboard → Project Settings → API**. Set one server-only `MUSIC_API_KEY`. Install `Pattern_Testing/requirements.txt` into a dedicated Python environment and set `MUSIC_PYTHON` to that environment's absolute Python executable. When `MUSIC_WORKER_URL` points to local port 8000, `npm run api` validates that interpreter and supervises the music generator behind `POST /api/beats`; no second API command is required. Install `classify/classify_requirements.txt` into `classify/.venv`; when `CLASSIFY_WORKER_URL` points to local port 8001, the same Node API supervises the classifier behind `POST /api/classify`. The browser therefore uses only the Node `/api` surface on port 3001. During development Vite proxies `/api` to that process. The UI reports API failures and does not substitute fixture records. Each route can also be opened directly:
 
 - `/login`
 - `/library`
 - `/parameters`
 - `/beat`
 - `/beats`
+- `/how-to`
 - `/profile`
 
 `npm run build` produces a static build; `npm run preview` serves it. Google sign-in requires Supabase configuration, while guest mode remains available without it. Fonts are bundled locally.

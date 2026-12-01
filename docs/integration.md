@@ -116,13 +116,13 @@ Apply `20261122140000_music_generation_jobs.sql` after the existing guest and
 grant migrations. The earlier, unshipped `beat_worker_jobs` migration has been
 replaced by this migration. Do not apply both versions. Configure Node with
 `SUPABASE_SECRET_KEY`, `MUSIC_WORKER_URL`, `MUSIC_API_KEY`, and
-`CLASSIFY_WORKER_URL` (classifier local port 8001, music port 8000). When the
-classifier URL points to local port 8001, `npm run api` starts and supervises
-the Python classifier; browsers still use only `POST /api/classify` on the
-Node API.
-The Python music service needs its Supabase URL and matching worker key.
-Start it with `npm run music-worker` so it inherits the same `.env.local`
-credentials and `MUSIC_API_KEY` as the Node API.
+`CLASSIFY_WORKER_URL` (classifier local port 8001, music port 8000), plus the
+dedicated music environment's `MUSIC_PYTHON`. When those URLs point to their
+default local ports, `npm run api` starts and supervises both Python services.
+Browsers use only the Node API on port 3001: classification stays behind
+`POST /api/classify`, and music generation stays behind `POST /api/beats`.
+`npm run music-worker` remains available only for isolated worker debugging;
+do not run it alongside the main API.
 
 There is one orchestration path: `/api/beats` stores the sound/category links
 and a durable generation request. `server/worker.js` runs in the Node API

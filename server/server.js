@@ -6,6 +6,7 @@ import { connectAs } from './supabase.js'
 import { findRoute } from './routes.js'
 import { startBeatWorker } from './worker.js'
 import { startClassifier, usesLocalClassifier } from './classifier-process.js'
+import { ensureLocalMusicWorker, usesLocalMusicWorker } from './music-process.js'
 
 const PORT = Number(process.env.API_PORT) || 3001
 
@@ -71,6 +72,9 @@ server.listen(PORT, () => {
     if (usesLocalClassifier(process.env.CLASSIFY_WORKER_URL)) {
         console.log('Starting local classifier behind POST /api/classify')
         startClassifier()
+    }
+    if (usesLocalMusicWorker(process.env.MUSIC_WORKER_URL)) {
+        ensureLocalMusicWorker().catch((error) => console.error('Could not start the local music generator:', error.message))
     }
     startBeatWorker()
 })
