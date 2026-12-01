@@ -5,6 +5,7 @@ import { HttpError, readJsonBody, sendJson } from './http.js'
 import { connectAs } from './supabase.js'
 import { findRoute } from './routes.js'
 import { startBeatWorker } from './worker.js'
+import { startClassifier, usesLocalClassifier } from './classifier-process.js'
 
 const PORT = Number(process.env.API_PORT) || 3001
 
@@ -57,7 +58,19 @@ const server = createServer(async (request, response) => {
     console.log(`${request.method} ${url.pathname} -> ${status}`)
 })
 
+server.on('error', (error) => {
+    if (error.code === 'EADDRINUSE') {
+        console.error(`Port ${PORT} is already in use. Stop the existing API process before running npm run api again.`)
+        process.exit(1)
+    }
+    throw error
+})
+
 server.listen(PORT, () => {
     console.log(`API running at http://localhost:${PORT}`)
+    if (usesLocalClassifier(process.env.CLASSIFY_WORKER_URL)) {
+        console.log('Starting local classifier behind POST /api/classify')
+        startClassifier()
+    }
     startBeatWorker()
 })

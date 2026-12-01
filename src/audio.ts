@@ -3,6 +3,40 @@ export interface ClippedAudio {
   durationSeconds:number;
 }
 
+export async function waveformFromBlob(source:Blob,barCount=48):Promise<number[]>{
+  return waveformFromBuffer(await source.arrayBuffer(),barCount);
+}
+
+export async function waveformFromUrl(url:string,barCount=48,signal?:AbortSignal):Promise<number[]>{
+  const response=await fetch(url,{signal});
+  if(!response.ok)throw new Error('The audio waveform could not be loaded.');
+  return waveformFromBuffer(await response.arrayBuffer(),barCount);
+}
+
+async function waveformFromBuffer(source:ArrayBuffer,barCount:number):Promise<number[]>{
+  let context:AudioContext|undefined;
+  try{
+    context=new AudioContext();
+    const decoded=await context.decodeAudioData(source.slice(0));
+    const count=Math.max(1,Math.floor(barCount));
+    const framesPerBar=Math.max(1,Math.ceil(decoded.length/count));
+    const values=Array.from({length:count},(_,bar)=>{
+      const start=bar*framesPerBar;
+      const end=Math.min(decoded.length,start+framesPerBar);
+      if(start>=end)return 0;
+      let peak=0;
+      for(let channel=0;channel<decoded.numberOfChannels;channel++){
+        const samples=decoded.getChannelData(channel);
+        for(let frame=start;frame<end;frame++)peak=Math.max(peak,Math.abs(samples[frame]??0));
+      }
+      return Math.min(1,peak);
+    });
+    return values;
+  }finally{
+    await context?.close().catch(()=>undefined);
+  }
+}
+
 export async function clipAudioBlob(source:Blob,startSeconds:number,endSeconds:number):Promise<ClippedAudio>{
   let context:AudioContext|undefined;
   try{

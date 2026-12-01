@@ -9,11 +9,24 @@ const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY
 // no VITE_ in front so vite never puts it in the browser code
 const SUPABASE_SECRET_KEY = process.env.SUPABASE_SECRET_KEY
 
-if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
-  throw new Error('Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env.local')
+const missing = [
+  ['VITE_SUPABASE_URL', SUPABASE_URL],
+  ['VITE_SUPABASE_ANON_KEY', SUPABASE_ANON_KEY],
+  ['SUPABASE_SECRET_KEY', SUPABASE_SECRET_KEY],
+].filter(([, value]) => !value).map(([name]) => name)
+
+if (missing.length) {
+  throw new Error(
+    `Missing ${missing.join(', ')} in .env.local. ` +
+    'Copy the values from Supabase Dashboard > Project Settings > API; do not include # comments after the equals sign.'
+  )
 }
-if (!SUPABASE_SECRET_KEY) {
-  throw new Error('Set SUPABASE_SECRET_KEY in .env.local (dashboard > project settings > api keys > secret)')
+
+try {
+  const url = new URL(SUPABASE_URL)
+  if (!['http:', 'https:'].includes(url.protocol)) throw new Error()
+} catch {
+  throw new Error('VITE_SUPABASE_URL in .env.local must be a complete http:// or https:// URL')
 }
 
 // skips rls, only for things no logged in user owns: the beat worker and guest beats

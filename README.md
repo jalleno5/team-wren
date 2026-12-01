@@ -1,6 +1,6 @@
 # Encore — frontend integration prototype
 
-React + TypeScript screens for a sound-to-beat workflow. The interface uses flat stacked rows, light surfaces, violet private sounds, teal public sounds, and blue, coral, and green accents. Fixtures keep the prototype visible while typed service adapters mark every future backend boundary.
+React + TypeScript screens for a sound-to-beat workflow backed by the Node API, Supabase, and the classification and music-generation workers.
 
 ## Run locally
 
@@ -8,18 +8,21 @@ Use Node.js 22.12+ and npm.
 
 ```sh
 npm ci
+npm run api
+npm run music-worker
 npm run dev
 ```
 
-Copy `.env.example` to `.env.local` to enable Supabase Google authentication. Data operations call relative `/api` endpoints; during development Vite proxies them to a separately running API on port 3001. Start the real API with `npm run api` (code in `server/`, reads `.env.local`) or the in-memory mock with `npm run mock-api`. If no API is running, read failures retain fixtures and missing capabilities produce explicit errors. Each route can also be opened directly:
+Copy `.env.example` to `.env.local`. Before starting the API, fill in `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `SUPABASE_SECRET_KEY` from **Supabase Dashboard → Project Settings → API**. Set one shared `MUSIC_API_KEY`; `npm run api` and `npm run music-worker` load the same value from `.env.local`. Install `Pattern_Testing/requirements.txt` into a dedicated Python environment and set `MUSIC_PYTHON` to that environment's absolute Python executable. The music-worker launcher verifies that this interpreter contains `uvicorn` before starting and prints the exact install command if it does not. Install `classify/classify_requirements.txt` into `classify/.venv`; when `CLASSIFY_WORKER_URL` is the default local URL, `npm run api` starts and supervises the classifier automatically behind `POST /api/classify`. Data operations call relative `/api` endpoints; during development Vite proxies them to the real API on port 3001. The UI reports API failures and does not substitute fixture records. Each route can also be opened directly:
 
 - `/login`
 - `/library`
 - `/parameters`
 - `/beat`
+- `/beats`
 - `/profile`
 
-`npm run build` produces a static build; `npm run preview` serves it. Google sign-in requires Supabase configuration, while guest mode and the development bypass remain available without it. Fonts are bundled locally.
+`npm run build` produces a static build; `npm run preview` serves it. Google sign-in requires Supabase configuration, while guest mode remains available without it. Fonts are bundled locally.
 
 ## Included interactions
 
@@ -29,11 +32,11 @@ Recorded sounds can be trimmed by dragging the left and right edges of the wavef
 
 The sign-in screen also offers guest mode. Guests can browse and select up to four community sounds and generate/listen to a beat, while private sounds, recording, reporting, Profile, and direct download open a sign-in prompt.
 
-During `npm run dev`, the sign-in page includes a clearly labeled testing bypass that starts a member-mode session. Vite removes this control from production builds.
+Signed-in users can reopen, monitor, download, and delete their own generated beats from the My beats page.
 
-Moving from Sounds to Parameters classifies each selected sample into a beat-specific role: Percussion, Rhythmic, Melodic, Ambient, or Transition. The Parameters screen lets the user override each result before generation. Beat generation sends tempo/speed, genre, and every selected sound paired with its category.
+Moving from Sounds to Parameters classifies each selected sample into a beat-specific role: Percussion, Rhythmic, Melodic, Ambient, or Transition. The Parameters screen lets the user name the beat, override each result, and choose a 1–30 second duration before generation. Beat names remain editable on the output page. Generation sends the title, tempo/speed, genre, duration, and every selected sound paired with its category.
 
-## Not implemented
+## Backend requirements
 
 The API in `server/` provides sound uploads, classification forwarding, profiles, guest/member beats, claims and signed playback/downloads. A background worker submits real generation to the Python music service and stores the rendered WAV in the private `beats` bucket. Configure the services and apply the generation migration before running; see [integration setup](docs/integration.md#real-generation-after-the-background-worker-merge).
 
@@ -41,14 +44,11 @@ Workflow state is session-scoped and no IndexedDB or durable browser database is
 
 ## Building functionality separately
 
-`src/fixtures.ts` contains static presentation data, `src/model.ts` contains presentation types and select-menu options, and `src/services.ts` defines the replaceable integration contracts. See [docs/integration.md](docs/integration.md) for the expected production behavior.
+`src/model.ts` contains presentation types and parameter options, `src/audio.ts` derives volume waveforms from decoded audio, and `src/services.ts` defines the API contracts. See [docs/integration.md](docs/integration.md) for the integration behavior.
 
 ## Testing policy
 
 Tests use Vitest and live in `src/__tests__/`; they are written by hand by the team. Run them with `npm test` (watch mode) or `npm run test:run` (once). CI only installs dependencies and builds the app.
-
-Run `npm run test:server` for the beat route and worker orchestration tests.
-These use Node's test runner with mocked Supabase and worker calls.
 
 ## Team contribution rules
 
