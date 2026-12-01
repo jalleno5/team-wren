@@ -114,7 +114,6 @@ environment when deployed:
 | `PORT` / `API_PORT` | Listening port. Hosts usually set `PORT`; the default is 3001. |
 | `CORS_ORIGIN` | Comma-separated list of sites allowed to call the API, such as `https://encore.vercel.app`. Leave it blank locally to allow any origin. |
 | `TRUST_PROXY` | Set to `true` behind a hosting proxy (Render, Railway, Fly). The guest limit then uses the client IP from `X-Forwarded-For` instead of the proxy's IP, so all guests do not share one hourly limit. |
-| `DEV_FAKE_GENERATION` | Local development only. When `true`, the Python services are skipped: classify returns `percussion` without saving it, and the worker finishes every beat with `server/placeholder-beat.wav` through the normal lease, upload and completion path. Only `npm run api` and `npm run dev` are needed. The server refuses to start with this set when `NODE_ENV=production`. |
 
 Request bodies larger than 1 MB are rejected with `413`. Audio and images never
 pass through the API, because the browser uploads them directly to Supabase

@@ -5,7 +5,6 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { HttpError, matchPath } from './http.js'
 import { admin } from './supabase.js'
 import { BEAT_BUCKET } from './worker.js'
-import { FAKE_CATEGORY, FAKE_GENERATION } from './dev-fake.js'
 
 const MIN_SPEED = 60                       // slowest beat (BPM)
 const MAX_SPEED = 200                      // fastest beat (BPM)
@@ -181,8 +180,6 @@ const routes = {
     }
     const saved = sound.classification?.toLowerCase()
     if (SOUND_CATEGORIES.includes(saved)) return reply(200, { sound_id: sound.id, category: saved })
-    // dev flag: skip the python classifier and don't save the guess so it can't stick around later
-    if (FAKE_GENERATION) return reply(200, { sound_id: sound.id, category: FAKE_CATEGORY })
     if (!process.env.CLASSIFY_WORKER_URL) throw new HttpError(503, 'Sound classification is not configured')
     const signed = await admin.storage.from(BUCKETS[sound.visibility]).createSignedUrl(sound.storage_path, 120)
     failIf(signed.error)
@@ -432,8 +429,7 @@ const routes = {
     if (body.prompt != null && (typeof body.prompt !== 'string' || body.prompt.length > 1600)) throw new HttpError(400, 'prompt must be text up to 1600 characters')
     const duration = body.duration ?? 10
     if (!Number.isFinite(duration) || duration < 1 || duration > 30) throw new HttpError(400, 'duration must be between 1 and 30 seconds')
-    const musicConfigured = process.env.MUSIC_WORKER_URL && process.env.MUSIC_API_KEY
-    if (!musicConfigured && !FAKE_GENERATION) throw new HttpError(503, 'Music generation is not configured')
+    if (!process.env.MUSIC_WORKER_URL || !process.env.MUSIC_API_KEY) throw new HttpError(503, 'Music generation is not configured')
 
     // members can use their own or public sounds (rls), guests only public ones
     let soundQuery = db.from('sounds').select('id').in('id', soundIds)
