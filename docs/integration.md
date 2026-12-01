@@ -2,16 +2,20 @@
 
 The TypeScript frontend uses Supabase only for Google authentication. All
 profile, sound, report, and beat data travels through the application API in
-`src/services.ts`.
+`src/services.ts`. The Supabase-backed Node server in `server/` is the only
+supported application backend.
 
 ## Local configuration
 
-Copy `.env.example` to `.env.local` and set the Supabase project URL and
-publishable/anon key. Never expose a service-role key to Vite.
+Copy `.env.example` to `.env.local` and set the Supabase project URL,
+publishable/anon key, and server-only secret key from **Supabase Dashboard →
+Project Settings → API**. Values belong immediately after `=`; an inline `#`
+starts a comment and therefore produces an empty value. Never expose the
+secret/service-role key through a `VITE_` variable.
 
 `VITE_API_BASE_URL` is optional. When it is blank, the app calls relative
 `/api/*` paths and the development server proxies them to
-`http://localhost:3001`. Start the API with `npm run api` (code in
+`http://localhost:3001`. Start the real API with `npm run api` (code in
 `server/`, reads `.env.local`). It listens on port 3001.
 
 The API client adds `Authorization: Bearer <Supabase access token>` for member
@@ -23,6 +27,7 @@ error bodies.
 
 | Frontend operation | API contract |
 | --- | --- |
+| Check API availability | `GET /api/health` |
 | Get profile | `GET /api/profile` |
 | Update username | `PATCH /api/profile` with `{ username }`; email is read-only |
 | List sounds | `GET /api/sounds?scope=mine|public`; search is filtered in the browser |
@@ -32,8 +37,10 @@ error bodies.
 | Signed upload | `POST /api/uploads` with `{ purpose: "sound", content_type, size_bytes }` returns `{ upload_url, storage_path, headers? }`; the browser then `PUT`s the file and calls `POST /api/sounds` |
 | Sound playback | `GET /api/sounds/:id/playback` returns `{ url, trim_start_seconds }` (a signed link valid for 1 hour) |
 | Classify a sound | `POST /api/classify` with `{ sound_id }` returns `{ sound_id, category }` |
-| Queue a beat | `POST /api/beats` with `{ title?, speed, genre, sounds: [{ sound_id, category }] }` |
+| Queue a beat | `POST /api/beats` with `{ title?, speed, genre, duration, sounds: [{ sound_id, category }] }`; duration is 1–30 seconds |
+| List my beats | `GET /api/beats` |
 | Poll a beat | `GET /api/beats/:id`, once per second for up to 30 minutes |
+| Rename a beat | `PATCH /api/beats/:id` with `{ title }`; authenticated owners and active guest-token holders are supported |
 
 `POST /api/classify` reads a saved classification or calls the Python service
 in `classify/`. The frontend reviews the suggestion before creating the beat.
@@ -44,8 +51,8 @@ values, and the selected report reason becomes `description`. Ownership is calcu
 creator/waveform fields receive presentation-only labels and waveform values;
 they are never written back as real backend data.
 
-Read failures retain the checked-in fixtures so the layout remains usable.
-Write failures never mutate fixture or displayed records.
+Read and write failures are shown in the relevant screen. The frontend never
+substitutes checked-in fixture records for backend data.
 
 ## Additional implemented capabilities
 
@@ -53,11 +60,11 @@ The real API also provides these routes:
 
 | Capability | Expected contract |
 | --- | --- |
-| Avatar upload | `POST /api/uploads` with `purpose: "avatar"` |
 | Guest beat creation | `POST /api/beats` returns `{ id, status, guest_token }` when unauthenticated |
 | Guest polling | `GET /api/beats/:id` with `X-Guest-Job-Token` |
 | Claim after login | Idempotent `POST /api/beats/:id/claim` with the guest-token header returns the claimed beat |
 | Authenticated download | `GET /api/beats/:id/download` returns `{ url }` for the stored generated file |
+| Delete an owned beat | `DELETE /api/beats/:id` removes the beat and its generated file |
 
 The generation worker, guest authorization, audio storage and duration metadata
 are integrated as described in the setup section below.
@@ -107,7 +114,6 @@ environment when deployed:
 | `PORT` / `API_PORT` | Listening port. Hosts usually set `PORT`; the default is 3001. |
 | `CORS_ORIGIN` | Comma-separated list of sites allowed to call the API, such as `https://encore.vercel.app`. Leave it blank locally to allow any origin. |
 | `TRUST_PROXY` | Set to `true` behind a hosting proxy (Render, Railway, Fly). The guest limit then uses the client IP from `X-Forwarded-For` instead of the proxy's IP, so all guests do not share one hourly limit. |
-| `DEV_FAKE_GENERATION` | Local development only. When `true`, the Python services are skipped: classify returns `percussion` without saving it, and the worker finishes every beat with `server/placeholder-beat.wav` through the normal lease, upload and completion path. Only `npm run api` and `npm run dev` are needed. The server refuses to start with this set when `NODE_ENV=production`. |
 
 Request bodies larger than 1 MB are rejected with `413`. Audio and images never
 pass through the API, because the browser uploads them directly to Supabase
@@ -123,8 +129,13 @@ Apply `20261122140000_music_generation_jobs.sql` after the existing guest and
 grant migrations. The earlier, unshipped `beat_worker_jobs` migration has been
 replaced by this migration. Do not apply both versions. Configure Node with
 `SUPABASE_SECRET_KEY`, `MUSIC_WORKER_URL`, `MUSIC_API_KEY`, and
-`CLASSIFY_WORKER_URL` (classifier local port 8001, music port 8000).
-The Python music service needs its Supabase URL and matching worker key.
+`CLASSIFY_WORKER_URL` (classifier local port 8001, music port 8000), plus the
+dedicated music environment's `MUSIC_PYTHON`. When those URLs point to their
+default local ports, `npm run api` starts and supervises both Python services.
+Browsers use only the Node API on port 3001: classification stays behind
+`POST /api/classify`, and music generation stays behind `POST /api/beats`.
+`npm run music-worker` remains available only for isolated worker debugging;
+do not run it alongside the main API.
 
 There is one orchestration path: `/api/beats` stores the sound/category links
 and a durable generation request. `server/worker.js` runs in the Node API

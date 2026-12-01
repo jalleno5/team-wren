@@ -97,7 +97,6 @@ test('generationPrompt puts the genre and tempo in the prompt', () => {
   assert.match(prompt, /lofi/)
   assert.match(prompt, /90 BPM/)
 })
-
 test('generationPrompt has a default style when there is no genre', () => {
   assert.match(generationPrompt({ speed: 100 }), /balanced groove/)
 })
@@ -177,16 +176,4 @@ test('worker fails the beat when the music worker fails', async () => {
   assert.equal(admin.calls.uploads.length, 0)
   const finish = admin.calls.rpc.find((call) => call.name === 'finish_beat_generation')
   assert.equal(finish.args.p_status, 'failed')
-})
-
-test('dev fake generation finishes a beat with the placeholder wav', async () => {
-  const { fakeMusicRequest } = await import('../dev-fake.js')
-  const admin = fakeAdmin({ job: job(), beat, sounds: { 'sound-1': ownPrivateSound } })
-  const { processNextBeat } = createGenerationWorker({ admin, request: fakeMusicRequest })
-
-  assert.equal(await processNextBeat(), true)
-  assert.equal(admin.calls.uploads.length, 1)
-  const finish = admin.calls.rpc.find((call) => call.name === 'finish_beat_generation')
-  assert.equal(finish.args.p_status, 'completed')
-  assert.ok(finish.args.p_duration > 0)
 })

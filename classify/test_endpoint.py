@@ -2,7 +2,7 @@
 Quick smoke test for the classify endpoint.
 
 Usage:
-    1. Start the server:  uvicorn classify_server:app --port 8000
+    1. Start the server:  npm run classify-worker
     2. In another terminal: python test_endpoint.py
 """
 import sys

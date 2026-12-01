@@ -5,7 +5,6 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { HttpError, matchPath } from './http.js'
 import { admin } from './supabase.js'
 import { BEAT_BUCKET } from './worker.js'
-import { FAKE_CATEGORY, FAKE_GENERATION } from './dev-fake.js'
 
 const MIN_SPEED = 60                       // slowest beat (BPM)
 const MAX_SPEED = 200                      // fastest beat (BPM)
@@ -14,11 +13,6 @@ const SOUND_CATEGORIES = ['percussion', 'rhythmic', 'melodic', 'ambient', 'trans
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024  // 10 MB per recording
 const SIGNED_URL_SECONDS = 60 * 60         // playback links work for 1 hour
 const DOWNLOAD_LINK_SECONDS = 5 * 60       // download links work for 5 minutes
-const MAX_AVATAR_BYTES = 5 * 1024 * 1024   // 5 MB per profile photo
-
-// profile photos, the bucket only accepts these types (see the avatars migration)
-const AVATAR_BUCKET = 'avatars'
-const AVATAR_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' }
 
 // sound buckets with visibility
 const BUCKETS = { private: 'sounds-private', public: 'sounds-public' }
@@ -171,35 +165,23 @@ async function enqueueBeat(beatId, prompt, duration) {
   }
 }
 
-// the frontend sends the storage_path from POST /api/uploads, we save the public link to that photo
-// null removes the photo
-function avatarUrlFrom(value, db, user) {
-  if (value === null) return null
-  const path = String(value)
-  if (!path.startsWith(`${user.id}/`)) throw new HttpError(400, 'avatar_url must come from POST /api/uploads')
-  return db.storage.from(AVATAR_BUCKET).getPublicUrl(path).data.publicUrl
-}
-
-// turns a saved avatar link back into its file path in the bucket, null if it isn't one of our files
-// ".../storage/v1/object/public/avatars/<user id>/<file>" -> "<user id>/<file>"
-function avatarPathFrom(url) {
-  const marker = `/object/public/${AVATAR_BUCKET}/`
-  const index = url?.indexOf(marker) ?? -1
-  return index === -1 ? null : decodeURIComponent(url.slice(index + marker.length))
-}
 // ROUTES ("METHOD /path": async function)
 const routes = {
   'GET /api/health': async () => reply(200, { status: 'ok' }),
 
-  'POST /api/classify': async ({ body, db, user }) => {
+  'POST /api/classify': async ({ body, user }) => {
     if (!body.sound_id) throw new HttpError(400, 'sound_id is required')
-    const sound = await findSound(db, body.sound_id)
+    // Classification needs a signed Storage URL. Use the trusted server client
+    // after enforcing the same visibility rule explicitly; this avoids a second
+    // user-scoped RLS/storage lookup rejecting a sound the user just uploaded.
+    const sound = await findSound(admin, body.sound_id)
+    if (sound.visibility !== 'public' && (!user || sound.user_id !== user.id)) {
+      throw new HttpError(404, 'Sound not found')
+    }
     const saved = sound.classification?.toLowerCase()
     if (SOUND_CATEGORIES.includes(saved)) return reply(200, { sound_id: sound.id, category: saved })
-    // dev flag: skip the python classifier and don't save the guess so it can't stick around later
-    if (FAKE_GENERATION) return reply(200, { sound_id: sound.id, category: FAKE_CATEGORY })
     if (!process.env.CLASSIFY_WORKER_URL) throw new HttpError(503, 'Sound classification is not configured')
-    const signed = await db.storage.from(BUCKETS[sound.visibility]).createSignedUrl(sound.storage_path, 120)
+    const signed = await admin.storage.from(BUCKETS[sound.visibility]).createSignedUrl(sound.storage_path, 120)
     failIf(signed.error)
     let result
     try {
@@ -231,7 +213,7 @@ const routes = {
   'GET /api/profile': async ({ db, user }) => {
     requireUser(user)
     const { data, error } = await db
-      .from('users').select('id, username, avatar_url').eq('id', user.id).maybeSingle()
+      .from('users').select('id, username').eq('id', user.id).maybeSingle()
     failIf(error)
     if (!data) throw new HttpError(404, 'Profile not found')
     // email is hidden in public.users (our migration), so take it from the login itself
@@ -243,57 +225,31 @@ const routes = {
 
     const changes = {}
     if (body.username !== undefined) changes.username = cleanText(body.username, 'Username cannot be empty')
-    if (body.avatar_url !== undefined) changes.avatar_url = avatarUrlFrom(body.avatar_url, db, user)
 
     // Nothing to change? Just send the profile back.
     if (Object.keys(changes).length === 0) return routes['GET /api/profile']({ db, user })
 
-    // remember the old photo so its file can be deleted after the change saves
-    let oldAvatarPath = null
-    if (changes.avatar_url !== undefined) {
-      const { data: current, error: currentError } = await db
-        .from('users').select('avatar_url').eq('id', user.id).maybeSingle()
-      failIf(currentError)
-      oldAvatarPath = avatarPathFrom(current?.avatar_url)
-    }
-
     const { data, error } = await db
-      .from('users').update(changes).eq('id', user.id).select('id, username, avatar_url').single()
+      .from('users').update(changes).eq('id', user.id).select('id, username').single()
     failIf(error)
-
-    // only delete files in this user's own folder, and not if they re-saved the same photo
-    const newAvatarPath = avatarPathFrom(data.avatar_url)
-    if (oldAvatarPath && oldAvatarPath !== newAvatarPath && oldAvatarPath.startsWith(`${user.id}/`)) {
-      const { error: removeError } = await db.storage.from(AVATAR_BUCKET).remove([oldAvatarPath])
-      if (removeError) console.error(`old avatar for ${user.id} wasn't deleted:`, oldAvatarPath, removeError)
-    }
     return reply(200, { ...data, email: user.email })
   },
 
   // uploads
 
-  // step 1 of saving a recording or profile photo: the browser asks for a one-time upload link,
-  // PUTs the file straight to Supabase Storage, then calls POST /api/sounds or PATCH /api/profile (step 2)
+  // step 1 of saving a recording: the browser asks for a one-time upload link,
+  // PUTs the file straight to Supabase Storage, then calls POST /api/sounds (step 2)
   'POST /api/uploads': async ({ body, db, user }) => {
     requireUser(user)
     const contentType = String(body.content_type ?? '')
     const size = body.size_bytes
     const sizeOk = (max) => Number.isInteger(size) && size > 0 && size <= max
 
-    let bucket, extension
-    if (body.purpose === 'sound') {
-      if (!contentType.startsWith('audio/')) throw new HttpError(400, 'Only audio files can be uploaded')
-      if (!sizeOk(MAX_UPLOAD_BYTES)) throw new HttpError(400, 'Recordings must be smaller than 10 MB')
-      bucket = BUCKETS.private
-      extension = contentType.split('/')[1].split(';')[0] || 'webm'  // "audio/wav" -> "wav"
-    } else if (body.purpose === 'avatar') {
-      extension = AVATAR_TYPES[contentType]
-      if (!extension) throw new HttpError(400, 'Profile photos must be JPEG, PNG, WebP or GIF')
-      if (!sizeOk(MAX_AVATAR_BYTES)) throw new HttpError(400, 'Profile photos must be smaller than 5 MB')
-      bucket = AVATAR_BUCKET
-    } else {
-      throw new HttpError(400, 'purpose must be "sound" or "avatar"')
-    }
+    if (body.purpose !== 'sound') throw new HttpError(400, 'purpose must be "sound"')
+    if (!contentType.startsWith('audio/')) throw new HttpError(400, 'Only audio files can be uploaded')
+    if (!sizeOk(MAX_UPLOAD_BYTES)) throw new HttpError(400, 'Recordings must be smaller than 10 MB')
+    const bucket = BUCKETS.private
+    const extension = contentType.split('/')[1].split(';')[0] || 'webm'  // "audio/wav" -> "wav"
 
     // the storage policies require the first folder to be the user's id
     const path = `${user.id}/${randomUUID()}.${extension}`
@@ -473,8 +429,7 @@ const routes = {
     if (body.prompt != null && (typeof body.prompt !== 'string' || body.prompt.length > 1600)) throw new HttpError(400, 'prompt must be text up to 1600 characters')
     const duration = body.duration ?? 10
     if (!Number.isFinite(duration) || duration < 1 || duration > 30) throw new HttpError(400, 'duration must be between 1 and 30 seconds')
-    const musicConfigured = process.env.MUSIC_WORKER_URL && process.env.MUSIC_API_KEY
-    if (!musicConfigured && !FAKE_GENERATION) throw new HttpError(503, 'Music generation is not configured')
+    if (!process.env.MUSIC_WORKER_URL || !process.env.MUSIC_API_KEY) throw new HttpError(503, 'Music generation is not configured')
 
     // members can use their own or public sounds (rls), guests only public ones
     let soundQuery = db.from('sounds').select('id').in('id', soundIds)
@@ -485,7 +440,9 @@ const routes = {
     failIf(findError)
     if (visible.length !== soundIds.length) throw new HttpError(400, 'One or more sounds could not be found')
 
-    const fields = { title: String(body.title ?? '').trim() || 'Untitled beat', speed: body.speed, genre }
+    const title = String(body.title ?? '').trim() || 'Untitled beat'
+    if (title.length > 100) throw new HttpError(400, 'title must be 100 characters or fewer')
+    const fields = { title, speed: body.speed, genre }
 
     if (user) {
       // status starts as 'queued' from the column default, the worker picks it up from there
@@ -533,6 +490,28 @@ const routes = {
     return reply(200, await toBeatWithAudio(row, canListen))
   },
 
+  'PATCH /api/beats/:id': async ({ params, body, db, user, guestToken }) => {
+    const title = cleanText(body.title, 'A beat needs a title')
+    if (title.length > 100) throw new HttpError(400, 'title must be 100 characters or fewer')
+
+    if (user) {
+      const { data, error } = await db.from('beats').update({ title })
+        .eq('id', params.id).eq('user_id', user.id).select('id, title').maybeSingle()
+      failIf(error)
+      if (!data) throw new HttpError(404, 'Beat not found')
+      return reply(200, data)
+    }
+
+    if (!guestToken) throw new HttpError(401, 'Please sign in first')
+    const guestBeat = await findGuestBeat(params.id, guestToken)
+    if (!guestBeat) throw new HttpError(403, 'This guest beat has expired')
+    const { data, error } = await admin.from('beats').update({ title })
+      .eq('id', guestBeat.id).is('user_id', null).select('id, title').maybeSingle()
+    failIf(error)
+    if (!data) throw new HttpError(409, 'This guest beat was already saved')
+    return reply(200, data)
+  },
+
   // a guest made a beat then signed in, move the beat to their account
   // needs both the login and the guest token, calling it again after it worked just returns the beat
   'POST /api/beats/:id/claim': async ({ params, db, user, guestToken }) => {
@@ -578,6 +557,22 @@ const routes = {
       .createSignedUrl(data.output_path, DOWNLOAD_LINK_SECONDS, { download: `${data.title || 'beat'}.wav` })
     failIf(signError)
     return reply(200, { url: signed.signedUrl })
+  },
+
+  'DELETE /api/beats/:id': async ({ params, db, user }) => {
+    requireUser(user)
+    const { data, error } = await db
+      .from('beats').delete().eq('id', params.id).eq('user_id', user.id).select('id, output_path').maybeSingle()
+    failIf(error)
+    if (!data) throw new HttpError(404, 'Beat not found')
+
+    // The database row is the source of truth. A storage cleanup failure should
+    // not make the deleted beat reappear; the worker also removes late outputs.
+    if (data.output_path) {
+      const { error: fileError } = await admin.storage.from(BEAT_BUCKET).remove([data.output_path])
+      if (fileError) console.error(`beat ${data.id} was deleted but its file wasn't:`, data.output_path, fileError)
+    }
+    return reply(204)
   },
 }
 

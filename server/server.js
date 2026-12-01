@@ -5,6 +5,8 @@ import { HttpError, readJsonBody, sendJson } from './http.js'
 import { connectAs } from './supabase.js'
 import { findRoute } from './routes.js'
 import { startBeatWorker } from './worker.js'
+import { startClassifier, usesLocalClassifier } from './classifier-process.js'
+import { ensureLocalMusicWorker, usesLocalMusicWorker } from './music-process.js'
 
 // most hosts give the port in PORT, API_PORT still works for local
 const PORT = Number(process.env.PORT || process.env.API_PORT) || 3001
@@ -85,7 +87,22 @@ const server = createServer(async (request, response) => {
     console.log(`${request.method} ${url.pathname} -> ${status}`)
 })
 
+server.on('error', (error) => {
+    if (error.code === 'EADDRINUSE') {
+        console.error(`Port ${PORT} is already in use. Stop the existing API process before running npm run api again.`)
+        process.exit(1)
+    }
+    throw error
+})
+
 server.listen(PORT, () => {
     console.log(`API running at http://localhost:${PORT}`)
+    if (usesLocalClassifier(process.env.CLASSIFY_WORKER_URL)) {
+        console.log('Starting local classifier behind POST /api/classify')
+        startClassifier()
+    }
+    if (usesLocalMusicWorker(process.env.MUSIC_WORKER_URL)) {
+        ensureLocalMusicWorker().catch((error) => console.error('Could not start the local music generator:', error.message))
+    }
     startBeatWorker()
 })

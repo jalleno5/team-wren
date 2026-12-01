@@ -10,6 +10,8 @@
     "lint": "oxlint",
     "preview": "vite preview --host 127.0.0.1",
     "api": "node --env-file=.env.local server/server.js",
+    "classify-worker": "node server/classify-worker.js",
+    "music-worker": "node --env-file=.env.local server/music-worker.js",
     "test": "vitest",
     "test:run": "vitest run",
     "test:server": "node --test server/tests/*.node.js"

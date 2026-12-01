@@ -4,7 +4,7 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   plugins: [react()],
   server: {
-    // sends the app's /api requests to the api server (npm run api)
+    // sends the app's /api requests to the real API started with npm run api
     proxy: {
       '/api': 'http://localhost:3001',
     },

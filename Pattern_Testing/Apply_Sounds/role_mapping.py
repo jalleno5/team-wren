@@ -33,6 +33,20 @@ def instrument_roles(kind, number):
     return ("melodic",)
 
 
+def assignable_roles(kind, number):
+    """Preferred roles followed by a last-resort musical fallback order.
+
+    A user can legitimately select only ambient or transition recordings. The
+    generated MIDI may still expose conventional melodic and drum tracks, so a
+    strict-only match would leave the render empty. Preferred roles stay first;
+    fallback roles are considered only when a target has no compatible sample.
+    """
+    preferred = instrument_roles(kind, number)
+    fallback = (("transition", "melodic", "ambient") if kind == "drum"
+                else ("ambient", "rhythmic", "transition", "percussion", "melodic"))
+    return preferred + tuple(role for role in fallback if role not in preferred)
+
+
 def validate_sounds(sounds):
     if not isinstance(sounds, list) or not sounds:
         raise ValueError("Provide at least one database-classified sound")
@@ -78,7 +92,11 @@ def build_role_mapping(sounds, midi_path, *, fallback="nearest"):
         allowed = instrument_roles(*target)
         if fallback == "omit":
             allowed = allowed[:1]
-        choices[target] = [(allowed.index(role), index) for index, role in enumerate(roles) if role in allowed]
+        candidates = [(allowed.index(role), index) for index, role in enumerate(roles) if role in allowed]
+        if not candidates and fallback == "nearest":
+            expanded = assignable_roles(*target)
+            candidates = [(expanded.index(role), index) for index, role in enumerate(roles) if role in expanded]
+        choices[target] = candidates
     mapping = {"programs": {}, "drums": {}}
     used = Counter()
     assignments = []
@@ -100,7 +118,9 @@ def build_role_mapping(sounds, midi_path, *, fallback="nearest"):
         mapping["drums" if kind == "drum" else "programs"][str(number)] = config
         assignments.append({"kind": kind, "number": number, "file": sound["file"],
                             "input_index": index, "classification": sound["classification"],
-                            "reason": "primary_role" if rank == 0 else "compatible_role",
+                            "reason": ("primary_role" if rank == 0 else
+                                       "compatible_role" if rank < len(instrument_roles(kind, number)) else
+                                       "fallback_role"),
                             "reused": used[index] > 0})
         used[index] += 1
     return {"mapping": mapping, "assignments": assignments, "unmapped": unmapped,
