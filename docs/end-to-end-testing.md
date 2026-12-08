@@ -1,182 +1,181 @@
 # Encore End-to-End Manual Test Log
 
-All end-to-end test cases are labeled below. Each has been manually tested by Ezra Passalacqua. 
+The table contains all end-to-end test cases. Ezra Passalacqua manually tested each case.
 
-| Action Performed                                                                                     | Expected Result                                                                                                                               | Outcome |
-| ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| Open an unknown URL - /xyz                                                                           | The app opens the sign-in page when logged out                                                                                                | Pass    |
-| Open an unknown URL - /xyz                                                                           | The app opens the sign-in page when guest mode open                                                                                           | Pass    |
-| Open an unknown URL - /xyz                                                                           | The app opens the \library page                                                                                                               | Pass    |
-| Open `/library`, `/parameters`, `/beat`, `/beats`, `/how-to`, or `/profile` while logged out         | The app opens the sign-in page on all of these links                                                                                          | Pass    |
-| Reload library, parameters, and beat generator in guest mode                                         | No information lost                                                                                                                           | Pass    |
-| Enter guest mode from login screen                                                                   | The sound library opens with guest controls: no ability to access recording or personal sounds, and pop-ups to login upon attempting each.    | Pass    |
-| Enter guest mode and open `/beats`.                                                                  | The app gives a functional popup, routing to sign in, and can be closed.                                                                      | Pass    |
-| Enter guest mode and open `/profile`.                                                                | The app opens the sign-in page.                                                                                                               | Pass    |
-| Look for parameters button when no sounds are selected. Select a sound and look again.               | Parameters button should only appear when at least one sound is selected.                                                                     | Pass    |
-| Attempt to open parameters with no sounds selected, by clicking "2 - Parameters" button              | Nothing happens.                                                                                                                              | Pass    |
-| Attempt to open the beat page with no generated beat by clicking "3 - Listen & Export" button.       | Nothing happens.                                                                                                                              | Pass    |
-| Enter a beat ID URL that does not exist.                                                             | The app opens the "My Beats" page                                                                                                             | Pass    |
-| Enter a beat ID URL belonging to another user                                                        | The app opens the "My Beats" page                                                                                                             |         |
-| Sign in and open `/beat?id={saved-beat-id}`.                                                         | The requested saved beat opens.                                                                                                               | Pass    |
-| Open the app when the API health check succeeds.                                                     | The API warning is not visible.                                                                                                               | Pass    |
-| Open the app when the API is off.                                                                    | A warning says that the Encore API is unavailable.                                                                                            | Pass    |
-| Select Retry in the API warning.                                                                     | The button shows `Checking…` and is disabled during the check.                                                                                | Pass    |
-| Select Retry after the API becomes available.                                                        | The API warning closes.                                                                                                                       | Pass    |
-| Open `/login` while signed out.                                                                      | The Encore brand, product message, Google button, guest button, and guest limits are visible.                                                 | Pass    |
-| Select Continue with Google.                                                                         | The button shows `Connecting…`, becomes disabled, and starts Google authentication.                                                           | Pass    |
-| Start sign in on steps 1, 2, and 3 then login                                                        | The app opens at the same step login was initiated at.                                                                                        | Pass    |
-| Select Continue as guest.                                                                            | The app clears prior beat selections, enters guest mode, and opens the sound library.                                                         | Pass    |
-| Complete the first sign-in for a new account.                                                        | The Welcome to Encore dialog opens one time.                                                                                                  | Pass    |
-| On welcome pop-up, select Continue as guest.                                                         | The Welcome to Encore dialog opens.                                                                                                           | Pass    |
-| On welcome pop-up, select See how Encore works.                                                      | The dialog closes and the How-to page opens.                                                                                                  | Pass    |
-| On welcome pop-up, select Create a beat.                                                             | The dialog closes and the sound library opens.                                                                                                | Pass    |
-| On welcome pop-up, select the close icon                                                             | The dialog closes and focus returns to the prior control.                                                                                     | Pass    |
-| On welcome pop-up, press escape                                                                      | The dialog closes.                                                                                                                            | Pass    |
-| On welcome pop-up, click on the backdrop                                                             | The dialog closes.                                                                                                                            | Pass    |
-| Press in the dialog, move to the backdrop, and release                                               | The dialog stays open.                                                                                                                        | Pass    |
-| Reload the app after the first-login                                                                 | The Welcome dialog does not open again for that member.                                                                                       | Pass    |
-| Select the Encore logo from any other page.                                                          | The sound library opens.                                                                                                                      | Pass    |
-| Select the beat creator button.                                                                      | The sound library opens.                                                                                                                      | Pass    |
-| Sign in as a member.                                                                                 | The "my beats" link is visible.                                                                                                               | Pass    |
-| Enter guest mode.                                                                                    | The My beats link is visible, but clicking prompts sign-in.                                                                                   | Pass    |
-| Select How-to.                                                                                       | The How-to page opens and the link has the active style.                                                                                      | Pass    |
-| Select Profile.                                                                                      | The Profile page opens and the link has the active style.                                                                                     | Pass    |
-| Select Sign in.                                                                                      | The sign-in page opens.                                                                                                                       | Pass    |
-| Point to each header link.                                                                           | Each available link shows its hover style.                                                                                                    | Pass    |
-| Open Library, Parameters, or Beat.                                                                   | The Sounds, Parameters, and Listen & export steps are visible.                                                                                | Pass    |
-| Open My beats, How-to, or Profile.                                                                   | The creation workflow is not visible.                                                                                                         | Pass    |
-| Open each creation page.                                                                             | The applicable step has the current-step style (the completed steps are highlighted)                                                          | Pass    |
-| Use the library with no selected sounds.                                                             | Parameters is disabled and its title says to select at least one sound.                                                                       | Pass    |
-| Continue with an unclassified sound.                                                                 | Parameters shows `Classifying…` and cannot be selected during classification.                                                                 | Pass    |
-| Select classified sounds, then select Parameters.                                                    | The Parameters page opens.                                                                                                                    | Pass    |
-| Use the app before beat generation.                                                                  | Listen & export is disabled.                                                                                                                  | Pass    |
-| Generate a beat, then select Listen & export.                                                        | The generated beat page opens.                                                                                                                | Pass    |
-| Point to each enabled and disabled step.                                                             | Disabled steps stay visually disabled. Enabled steps do not change on hover.                                                                  | Pass    |
-| Point to the information icon beside a page title.                                                   | A tooltip shows the page description, moving the pointer closes the description.                                                              | Pass    |
-| Sign in and open the library.                                                                        | My sounds is selected. Private and community sound counts load.                                                                               | Pass    |
-| Enter guest mode and open the library.                                                               | Community is selected and the guest-mode badge is visible.                                                                                    | Pass    |
-| Cause profile or sound loading to fail                                                               | An error message is visible. Available page controls stay usable.                                                                             | Pass    |
-| As a member, select "My sounds"                                                                      | Owned sounds are visible and the tab is selected.                                                                                             | Pass    |
-| Select "Community"                                                                                   | Public sounds are visible and the tab is selected.                                                                                            | Pass    |
-| Focus a library tab and press Right Arrow.                                                           | Focus and selection move to the other tab.                                                                                                    | Pass    |
-| Focus a library tab and press Left Arrow.                                                            | Focus and selection move to the other tab.                                                                                                    | Pass    |
-| As a guest, select "my sounds"                                                                       | Login pop-up occurs                                                                                                                           | Pass    |
-| Enter a full sound name in the search field.                                                         | Only matching sounds in the selected tab are visible.                                                                                         | Pass    |
-| Enter part of a sound name with different letter case.                                               | Matching sounds are visible. The search is not case-sensitive.                                                                                | Pass    |
-| Enter text that does not match a sound.                                                              | No sound cards are visible.                                                                                                                   | Pass    |
-| Delete all search text.                                                                              | All sounds in the selected tab are visible.                                                                                                   | Pass    |
-| View a community sound.                                                                              | The name, creator, waveform, Preview, Flag, and Add to beat controls are visible.                                                             | Pass    |
-| View an owned private sound.                                                                         | The name, Private badge, Delete, Preview, Make public, and Add to beat controls are visible.                                                  | Pass    |
-| View an owned public sound.                                                                          | The creator, Delete, Preview, Make private, and Add to beat controls are visible.                                                             | Pass    |
-| Select Preview for a sample with no trim end.                                                        | The sample plays from its configured start to its natural end                                                                                 | Pass    |
-| Select Preview for a trimmed sample.                                                                 | The sample starts and stops at the saved trim limits                                                                                          | Pass    |
-| Select Add to beat on a sound.                                                                       | The card is selected, the button shows it is added, and the sound is in the selected-sounds tray                                              | Pass    |
-| Add four different sounds.                                                                           | All four sounds are in the tray in selection order.                                                                                           | Pass    |
-| After four selections, inspect another Add to beat control                                           | The control is disabled. The selection stays at four sounds                                                                                   | Pass    |
-| Select added on a selected sound                                                                     | The sound is removed from the tray and its stored category is removed.                                                                        | Pass    |
-| Select the Remove icon for a tray sound.                                                             | The sound is removed from the card selection and tray.                                                                                        | Pass    |
-| Add multiple sounds.                                                                                 | The tray shows each name and numbers the sounds from `01` in selection order.                                                                 | Pass    |
-| Remove all selected sounds.                                                                          | The Continue control says `Select a sound to continue` and is disabled.                                                                       | Pass    |
-| Select sounds and reload the same browser tab.                                                       | Up to four valid selected sounds are restored.                                                                                                | Pass    |
-| Generate a beat, return to the library, and change a sound selection.                                | The prior generated-beat link is cleared.                                                                                                     | Pass    |
-| Select an unclassified sound and select Continue to parameters.                                      | The control shows "classifying sounds". The app classifies the sound and opens Parameters.                                                    | Pass    |
-| Cause classification to fail.                                                                        | The library stays open and shows an error.                                                                                                    | Pass    |
-| Return to the library without changing the selected sounds, then continue.                           | The Parameters page opens without a new classification request.                                                                               | Pass    |
-| As a member, select the name of an owned sound.                                                      | A focused text field shows the current name.                                                                                                  | Pass    |
-| Enter a new nonblank name and press Enter.                                                           | The new name is saved and shown in all applicable library views.                                                                              | Pass    |
-| Enter a new nonblank name and move focus away.                                                       | The new name is saved.                                                                                                                        | Pass    |
-| Change the text and press Escape.                                                                    | Edit mode closes and the prior name stays.                                                                                                    | Pass    |
-| Delete the text and press Enter.                                                                     | Edit mode closes and the prior name stays.                                                                                                    | Pass    |
-| Press Enter without a change.                                                                        | Edit mode closes and no update is sent.                                                                                                       | Pass    |
-| Enter 100 characters. Try to enter one more character.                                               | The field contains no more than 100 characters.                                                                                               | Pass    |
-| Select make public on an owned private sound.                                                        | The sound becomes public.                                                                                                                     | Pass    |
-| Select Make private on an owned public sound.                                                        | The sound becomes private.                                                                                                                    | Pass    |
-| Change sound visibility.                                                                             | The visibility control is disabled until the request ends.                                                                                    | Pass    |
-| Select Delete on an owned sound.                                                                     | A confirmation dialog names the sound.                                                                                                        | Pass    |
-| Select Cancel, the close icon, Escape, or the backdrop.                                              | The dialog closes and the sound stays.                                                                                                        | Pass    |
-| Select Delete sound.                                                                                 | The sound is removed from private and public lists and from the selected-sounds tray.                                                         | Pass    |
-| Confirm deletion and keep the request pending.                                                       | The Delete sound control is disabled until the request ends.                                                                                  | Pass    |
-| As a guest, select Flag on a community sound.                                                        | A sign-in dialog explains that reporting requires sign-in.                                                                                    | Pass    |
-| As a member, select Flag on a community sound.                                                       | The Flag sample dialog names the sound and shows a reason list.                                                                               | Pass    |
-| Select Flag sample without a reason.                                                                 | A validation message tells the user to choose a reason.                                                                                       | Pass    |
-| After the validation message, select a reason.                                                       | The validation message closes.                                                                                                                | Pass    |
-| In separate tests, submit Inappropriate content, Copyright concern, and Spam or misleading.          | The dialog closes.                                                                                                                            | Pass    |
-| Complete a report.                                                                                   | The card shows `Flagged` and the Flag control is disabled.                                                                                    | Pass    |
-| Open a guest sign-in dialog and select Not now.                                                      | The dialog closes and the current page stays open.                                                                                            | Pass    |
-| Open a guest sign-in dialog and select Go to sign in.                                                | The sign-in page opens with the current route as the return route.                                                                            | Pass    |
-| As a guest, select Record a sound.                                                                   | A sign-in dialog explains that recording requires sign-in.                                                                                    | Pass    |
-| As a member, select Record a sound.                                                                  | The Record sound dialog opens in the ready state.                                                                                             | Pass    |
-| Select the microphone control.                                                                       | The dialog asks for microphone access and shows a waiting state.                                                                              | Pass    |
-| Approve microphone access.                                                                           | A visible three-second countdown starts and countdown tones play when audio is available.                                                     | Pass    |
-| Observe the countdown.                                                                               | The values 3, 2, and 1 each show before recording starts.                                                                                     | Pass    |
-| Wait after the countdown.                                                                            | Recording starts, shows a recording state, and stops after 1.5 seconds.                                                                       | Pass    |
-| Complete a recording with audio data.                                                                | The name field, waveform trim editor, trim values, saved length, preview, Try again, Save sound, and Cancel controls are visible.             | Pass    |
-| Deny microphone access.                                                                              | The dialog tells the user to allow access in browser settings.                                                                                | Pass    |
-| Select Try again in the review state.                                                                | The dialog returns to the ready state and clears prior recording data.                                                                        | Pass    |
-| Enter a recording name.                                                                              | The field accepts the text and limits it to 80 characters.                                                                                    | Pass    |
-| Clear the name and select Save sound.                                                                | An error tells the user to enter a name. The review stays open.                                                                               | Pass    |
-| Drag the start handle to the right.                                                                  | The start value changes and stays at least ~0.05 seconds visually before the stop value.                                                      | Pass    |
-| Drag the stop handle to the left.                                                                    | The stop value changes and stays at least ~0.05 seconds visually after the start value.                                                       | Pass    |
-| Select Preview selection.                                                                            | Only the selected time range plays. The control changes to "pause preview".                                                                   | Pass    |
-| Select Pause preview.                                                                                | Playback pauses and the control changes to "preview selection"                                                                                | Pass    |
-| Let the preview reach the stop value.                                                                | Playback stops at the selected stop value.                                                                                                    | Pass    |
-| Keep the full selection and select Save sound.                                                       | The dialog shows a saving state, uploads the recording, closes, and adds the sound to My sounds.                                              | Pass    |
-| Change the selection and select Save sound.                                                          | Only the selected audio is clipped and uploaded. The saved sound appears in My sounds.                                                        | Pass    |
-| Select Cancel before capture.                                                                        | The dialog closes.                                                                                                                            | Pass    |
-| Select Cancel during the countdown.                                                                  | The dialog closes, timers stop, and the microphone stream stops.                                                                              | Pass    |
-| Select Cancel during recording.                                                                      | The dialog closes and recording and microphone access stop.                                                                                   | Pass    |
-| Close the recorder with the close icon, Escape, or the backdrop.                                     | The dialog closes and releases recording resources.                                                                                           | Pass    |
-| Open Parameters after sound classification.                                                          | Name is blank, tempo is 120 BPM, duration is 10 seconds, and style is Electronic.                                                             | Pass    |
-| Change each parameter.                                                                               | The summary shows the current name, sound count, tempo, duration, and style.                                                                  | Pass    |
-| Attempt to generate a beat with less than 2 percussion sound classifications                         | The dialogue appears prompting the user to select 2 percussion sounds                                                                         | Pass    |
-| Attempt to generate a beat with 1 percussion sound as the only sound, or 2 or more percussion sounds | The dialogue for percussion classification does not appear                                                                                    | Pass    |
-| Keep the name blank.                                                                                 | The summary uses `Untitled beat`. Generation sends no explicit title.                                                                         | Pass    |
-| Enter a beat name.                                                                                   | The summary shows the trimmed name and the field limits input to 100 characters.                                                              | Pass    |
-| Move the Tempo control across its range.                                                             | The output changes from 60 through 200 BPM and matches the selected value.                                                                    | Pass    |
-| Move the Beat duration control across its range.                                                     | The output changes from 1 through 30 seconds and matches the selected value.                                                                  | Pass    |
-| Select each style in turn.                                                                           | The selected style is shown in the field and summary.                                                                                         | Pass    |
-| Open the style list.                                                                                 | Classical, Popular, Jazz, Folk, Electronic, Soundtrack, World, Religious, and Unknown are available.                                          | Pass    |
-| Inspect the Sound categories section.                                                                | One category field is visible for each selected sound.                                                                                        | Pass    |
-| Open a sound category list.                                                                          | Percussion, Rhythmic, Melodic, Ambient, and Transition are available.                                                                         | Pass    |
-| Change a sound category.                                                                             | The new category is selected                                                                                                                  | Pass    |
-| Select Back to sounds.                                                                               | The sound library opens and keeps current selections.                                                                                         | Pass    |
-| Select Generate beat.                                                                                | The button shows `Generating…`, becomes disabled, and the app opens the new beat page after acceptance.                                       | Pass    |
-| Open a processing beat.                                                                              | The page shows `Building your beat…` and animated status graphics                                                                             | Pass    |
-| Generate as a guest, sign in, and open that beat.                                                    | The app claims the beat for the member, clears the guest token, and shows the beat.                                                           | Pass    |
-| Select Parameters.                                                                                   | The Parameters page opens with the selected sounds and categories.                                                                            | Pass    |
-| Select Play on a completed beat.                                                                     | Audio plays and the control changes to Pause.                                                                                                 | Pass    |
-| Select Pause.                                                                                        | Audio pauses and the control changes to Play.                                                                                                 | Pass    |
-| Move the playback-position control.                                                                  | Audio moves to the selected time and the elapsed time and waveform progress update.                                                           | Pass    |
-| Let the beat play.                                                                                   | The elapsed time and played waveform update with audio time.                                                                                  | Pass    |
-| Let playback reach the end.                                                                          | Playback stops and the control changes to Play.                                                                                               | Pass    |
-| Select the beat name.                                                                                | A focused field shows the current beat name.                                                                                                  | Pass    |
-| Enter a new nonblank name and press Enter or move focus away.                                        | The new name is saved and shown.                                                                                                              | Pass    |
-| Press Escape.                                                                                        | Edit mode closes and the prior name stays                                                                                                     | Pass    |
-| Submit a blank or unchanged name.                                                                    | Edit mode closes with no change                                                                                                               | Pass    |
-| As a member, select Download WAV on a completed beat.                                                | The app gets a download URL and starts the WAV download.                                                                                      | Pass    |
-| As a guest, select Sign in to export.                                                                | A sign-in dialog explains that export requires an account.                                                                                    | Pass    |
-| Open My beats as a member.                                                                           | `Loading your beats…` is visible until the request ends.                                                                                      | Pass    |
-| Open My beats when the account has no beats.                                                         | `You have not created any beats yet.` is visible.                                                                                             | Pass    |
-| View a saved beat.                                                                                   | Its status, name, local date and time, tempo, genre, and duration are visible.                                                                | Pass    |
-| View a processing beat.                                                                              | Beat is labeled processing and download WAV button is not visible.                                                                            | Pass    |
-| View a completed beat.                                                                               | Open beat and Download WAV are visible.                                                                                                       | Pass    |
-| Select Open beat or View progress.                                                                   | The selected beat page opens.                                                                                                                 | Pass    |
-| Select Download WAV.                                                                                 | The button shows `Preparing…`, becomes disabled, and starts the download.                                                                     | Pass    |
-| Select Delete on a beat.                                                                             | A dialog names the beat and warns that audio will be permanently deleted.                                                                     | Pass    |
-| Select Cancel, the close icon, Escape, or the backdrop.                                              | The dialog closes and the beat stays.                                                                                                         | Pass    |
-| Select Delete beat.                                                                                  | The control shows `Deleting…`. The beat is removed from the list after success.                                                               | Pass    |
-| Delete the beat that is the current generated beat.                                                  | The beat is removed and the current generated-beat link is cleared.                                                                           | Pass    |
-| Open How-to.                                                                                         | Three numbered instructions explain sound selection, parameters, generation, playback, and member download.                                   | Pass    |
-| Select Create a beat.                                                                                | The sound library opens.                                                                                                                      | Pass    |
-| Open Profile as a member.                                                                            | The saved username and read-only Google email are visible.                                                                                    | Pass    |
-| Enter a new username.                                                                                | The field shows the new text.                                                                                                                 | Pass    |
-| Clear the username.                                                                                  | Save changes is disabled.                                                                                                                     | Pass    |
-| Enter a nonblank username and select Save changes.                                                   | The control shows `Saving…`, becomes disabled, and the trimmed username is saved.                                                             | Pass    |
-| Try to edit the email address.                                                                       | The email cannot be changed.                                                                                                                  | Pass    |
-| Select Sign out.                                                                                     | The control shows `Signing out…`. The session, selections, categories, welcome state, and generated beat are cleared. The sign-in page opens. | Pass    |
-| Select sounds and assign categories, then reload the same browser tab.                               | Selections and categories are restored.                                                                                                       | Pass    |
-| Generate a guest beat and reload the same browser tab.                                               | Beat is reopened                                                                                                                              | Pass    |
-| Widescreen view and inspect all pages                                                                | No issues                                                                                                                                     | Pass    |
-| Vertical (mobile) view and inspect all pages                                                         | No issues                                                                                                                                     | Pass    |
-| Square view and inspect all pages                                                                    | No issues                                                                                                                                     | Pass    |
-
+| User Action | Expected Result | Outcome |
+|---|---|---|
+| While signed out, go to `/xyz`. | The Sign in page opens. | Pass |
+| In guest mode, go to `/xyz`. | The Sign in page opens. | Pass |
+| While signed in, go to `/xyz`. | The Sound library opens. | Pass |
+| While signed out, go to `/library`, `/parameters`, `/beat`, `/beats`, `/how-to`, and `/profile`. | The Sign in page opens for each address. | Pass |
+| In guest mode, reload the Sound library, Parameters page, and beat page. | Your work stays available after each reload. | Pass |
+| On the Sign in page, select **Continue as guest**. | The Sound library opens. Recording and My sounds stay restricted, and each restricted action asks you to sign in. | Pass |
+| In guest mode, go to `/beats`. | A sign-in message opens. You can go to Sign in or close the message. | Pass |
+| In guest mode, go to `/profile`. | The Sign in page opens. | Pass |
+| With no selected sound, check the Parameters step. Then select one sound and check it again. | Parameters is disabled with no sound and enabled after you select a sound. | Pass |
+| With no selected sound, select **2 Parameters**. | The current page stays open. | Pass |
+| Before you generate a beat, select **3 Listen & export**. | The current page stays open. | Pass |
+| Go to a beat address with an ID that does not exist. | The My beats page opens. | Pass |
+| Go to a beat address for another user's beat. | The My beats page opens. | |
+| Sign in and go to `/beat?id={saved-beat-id}` with one of your beat IDs. | The selected beat opens. | Pass |
+| Open the app while the service is available. | No service warning is visible. | Pass |
+| Open the app while the service is unavailable. | A warning says that the Encore API is unavailable. | Pass |
+| In the service warning, select **Retry**. | The button shows `Checking…` and stays disabled during the check. | Pass |
+| Make the service available, then select **Retry**. | The warning closes. | Pass |
+| While signed out, go to `/login`. | The Encore brand, product message, Google button, guest button, and guest limits are visible. | Pass |
+| Select **Continue with Google**. | The button shows `Connecting…`, becomes disabled, and opens Google sign-in. | Pass |
+| Start sign-in from steps 1, 2, and 3 in separate tests. Complete sign-in each time. | The app returns to the step where you started sign-in. | Pass |
+| Select **Continue as guest**. | The app removes earlier beat selections, enters guest mode, and opens the Sound library. | Pass |
+| Sign in with a new account for the first time. | The Welcome to Encore dialog opens once. | Pass |
+| Enter guest mode. | The Welcome to Encore dialog opens. | Pass |
+| In the Welcome dialog, select **See how Encore works**. | The dialog closes and the How-to page opens. | Pass |
+| In the Welcome dialog, select **Create a beat**. | The dialog closes and the Sound library opens. | Pass |
+| In the Welcome dialog, select the Close icon. | The dialog closes, and focus returns to the prior control. | Pass |
+| In the Welcome dialog, press Escape. | The dialog closes. | Pass |
+| In the Welcome dialog, select the area outside the dialog. | The dialog closes. | Pass |
+| Press inside the Welcome dialog, move outside it, and release. | The dialog stays open. | Pass |
+| Close the first-login Welcome dialog, then reload the app. | The Welcome dialog does not open again for that member. | Pass |
+| From another page, select the Encore logo. | The Sound library opens. | Pass |
+| Select **Create a beat** in the header. | The Sound library opens. | Pass |
+| Sign in as a member. | The My beats link is visible. | Pass |
+| Enter guest mode. | The My beats link is visible, and selecting it asks you to sign in. | Pass |
+| Select **How-to**. | The How-to page opens, and its link shows as active. | Pass |
+| Select **Profile**. | The Profile page opens, and its link shows as active. | Pass |
+| In guest mode, select **Sign in**. | The Sign in page opens. | Pass |
+| Move the pointer over each header link. | Each available link shows its hover style. | Pass |
+| Open the Sound library, Parameters page, and beat page. | The Sounds, Parameters, and Listen & export steps are visible on each page. | Pass |
+| Open My beats, How-to, and Profile. | The creation steps are not visible on these pages. | Pass |
+| Open each page in the creation process. | The current step is highlighted. Completed steps are also highlighted. | Pass |
+| Open the Sound library with no selected sound. | Parameters is disabled and tells you to select at least one sound. | Pass |
+| Continue with a sound that has not been classified. | Parameters shows `Classifying…` and cannot be selected during classification. | Pass |
+| Select classified sounds, then select **Parameters**. | The Parameters page opens. | Pass |
+| Before you generate a beat, check **Listen & export**. | Listen & export is disabled. | Pass |
+| Generate a beat, then select **Listen & export**. | The generated beat opens. | Pass |
+| Move the pointer over enabled and disabled creation steps. | Disabled steps stay disabled. Enabled steps do not change on hover. | Pass |
+| Move the pointer over the information icon beside a page title, then move away. | The page description opens and then closes. | Pass |
+| Sign in and open the Sound library. | My sounds is selected. The private and community sound totals appear. | Pass |
+| Enter guest mode and open the Sound library. | Community is selected, and the guest-mode label is visible. | Pass |
+| Open the library while the profile or sounds cannot load. | An error appears, and the available controls still work. | Pass |
+| As a member, select **My sounds**. | Your sounds appear, and My sounds is selected. | Pass |
+| Select **Community**. | Public sounds appear, and Community is selected. | Pass |
+| Focus a library tab and press Right Arrow. | Focus and selection move to the other tab. | Pass |
+| Focus a library tab and press Left Arrow. | Focus and selection move to the other tab. | Pass |
+| As a guest, select **My sounds**. | A sign-in message opens. | Pass |
+| Enter a complete sound name in Search. | Only matching sounds in the selected tab appear. | Pass |
+| Enter part of a sound name with different uppercase or lowercase letters. | Matching sounds appear. Search ignores letter case. | Pass |
+| Enter text that does not match a sound. | No sound cards appear. | Pass |
+| Remove all text from Search. | All sounds in the selected tab appear. | Pass |
+| View a community sound. | Its name, creator, waveform, Preview, Flag, and Add to beat controls are visible. | Pass |
+| View one of your private sounds. | Its name, Private label, Delete, Preview, Make public, and Add to beat controls are visible. | Pass |
+| View one of your public sounds. | Its creator, Delete, Preview, Make private, and Add to beat controls are visible. | Pass |
+| Preview a sound that has no saved end point. | The sound plays from its saved start point to its natural end. | Pass |
+| Preview a trimmed sound. | The sound starts and stops at its saved trim points. | Pass |
+| Select **Add to beat** on a sound. | The card shows as selected, the button shows `Added`, and the sound appears in Selected sounds. | Pass |
+| Add four different sounds. | All four sounds appear in selection order. | Pass |
+| After you select four sounds, check Add to beat on another sound. | The button is disabled, and only four sounds stay selected. | Pass |
+| Select **Added** on a selected sound. | The sound and its assigned category are removed from the beat. | Pass |
+| In Selected sounds, select Remove for a sound. | The sound is removed from the card selection and the list. | Pass |
+| Add multiple sounds. | Each sound shows its name and a number that starts at `01` and follows selection order. | Pass |
+| Remove all selected sounds. | The button says `Select a sound to continue` and is disabled. | Pass |
+| Select sounds, then reload the same browser tab. | Up to four valid selections return after the reload. | Pass |
+| Generate a beat, return to the library, and change the sound selection. | Listen & export no longer opens the earlier beat. | Pass |
+| Select a new sound, then select **Continue to parameters**. | The button shows `Classifying sounds…`. After classification, Parameters opens. | Pass |
+| Continue to Parameters while sound classification is unavailable. | The library stays open and shows an error. | Pass |
+| Return to the library without changing the selected sounds, then continue again. | Parameters opens without another classification delay. | Pass |
+| As a member, select the name of one of your sounds. | A focused text field shows the current name. | Pass |
+| Enter a new nonblank sound name and press Enter. | The new name appears in each library view where the sound is shown. | Pass |
+| Enter a new nonblank sound name, then move focus away. | The new name is saved. | Pass |
+| Change a sound name, then press Escape. | Editing closes, and the prior name stays. | Pass |
+| Delete the full sound name, then press Enter. | Editing closes, and the prior name stays. | Pass |
+| Open sound-name editing and press Enter without a change. | Editing closes, and the name stays unchanged. | Pass |
+| Enter 100 characters in a sound name, then try to enter one more. | The field accepts no more than 100 characters. | Pass |
+| Select **Make public** on one of your private sounds. | The sound becomes public. | Pass |
+| Select **Make private** on one of your public sounds. | The sound becomes private. | Pass |
+| Change a sound between public and private. | The visibility button is disabled while the change is in progress. | Pass |
+| Select **Delete** on one of your sounds. | A confirmation dialog shows the sound name. | Pass |
+| In the sound deletion dialog, select Cancel, Close, Escape, or the area outside the dialog. | The dialog closes, and the sound stays. | Pass |
+| In the sound deletion dialog, select **Delete sound**. | The sound is removed from My sounds, Community, and Selected sounds where applicable. | Pass |
+| Select **Delete sound** and keep the deletion in progress. | Delete sound stays disabled until deletion finishes. | Pass |
+| As a guest, select **Flag** on a community sound. | A message explains that you must sign in to report a sound. | Pass |
+| As a member, select **Flag** on a community sound. | The Flag sample dialog shows the sound name and a reason list. | Pass |
+| Select **Flag sample** without selecting a reason. | A message tells you to select a reason. | Pass |
+| After the reason message appears, select a reason. | The reason message closes. | Pass |
+| In separate tests, report Inappropriate content, Copyright concern, and Spam or misleading. | The dialog closes after each report. | Pass |
+| Complete a sound report. | The sound card shows `Flagged`, and Flag is disabled. | Pass |
+| In a guest sign-in message, select **Not now**. | The message closes, and the current page stays open. | Pass |
+| In a guest sign-in message, select **Go to sign in**. | The Sign in page opens. After sign-in, you can return to the page where you started. | Pass |
+| As a guest, select **Record a sound**. | A message explains that you must sign in to record. | Pass |
+| As a member, select **Record a sound**. | The Record sound dialog opens and is ready to record. | Pass |
+| Select the microphone button. | The dialog asks for microphone access and shows a waiting message. | Pass |
+| Allow microphone access. | A visible three-second countdown starts. Countdown tones play when sound output is available. | Pass |
+| Watch the countdown. | The values 3, 2, and 1 appear before recording starts. | Pass |
+| Wait until the countdown finishes. | Recording starts, shows its status, and stops after 1.5 seconds. | Pass |
+| Finish a recording that contains audio. | The name, waveform, trim controls, trim times, saved length, preview, Try again, Save sound, and Cancel are visible. | Pass |
+| Deny microphone access. | The dialog tells you to allow microphone access in browser settings. | Pass |
+| After recording, select **Try again**. | The dialog returns to the ready state and removes the earlier recording. | Pass |
+| Enter a recording name. | The field accepts the name and limits it to 80 characters. | Pass |
+| Clear the recording name, then select **Save sound**. | A message asks for a name, and the recording review stays open. | Pass |
+| Drag the start trim handle to the right. | The start time changes and stays at least approximately 0.05 seconds before the stop time. | Pass |
+| Drag the stop trim handle to the left. | The stop time changes and stays at least approximately 0.05 seconds after the start time. | Pass |
+| Select **Preview selection**. | Only the selected section plays, and the button changes to `Pause preview`. | Pass |
+| Select **Pause preview**. | Playback pauses, and the button changes to `Preview selection`. | Pass |
+| Let the preview reach the selected stop time. | Playback stops at that time. | Pass |
+| Keep the full recording selected, then select **Save sound**. | A saving message appears. The dialog closes, and the recording appears in My sounds. | Pass |
+| Trim the recording, then select **Save sound**. | Only the selected section is saved, and the sound appears in My sounds. | Pass |
+| Before recording starts, select **Cancel**. | The dialog closes. | Pass |
+| During the countdown, select **Cancel**. | The dialog closes, the countdown stops, and microphone use stops. | Pass |
+| During recording, select **Cancel**. | The dialog closes, recording stops, and microphone use stops. | Pass |
+| Close the recorder with Close, Escape, or the area outside the dialog. | The dialog closes, and microphone use and recording stop. | Pass |
+| Open Parameters after the sounds are classified. | The name is blank, tempo is 120 BPM, duration is 10 seconds, and style is Electronic. | Pass |
+| Change each beat setting. | The summary shows the current name, sound total, tempo, duration, and style. | Pass |
+| Try to generate a beat with fewer than two sounds classified as Percussion. | A message asks you to select two percussion sounds. | Pass |
+| In separate tests, use only one Percussion sound or use two or more Percussion sounds. Try to generate a beat. | The percussion message does not appear. | Pass |
+| Leave the beat name blank. | The summary shows `Untitled beat`, and the generated beat uses that default name. | Pass |
+| Enter a beat name with spaces before or after it. | The summary shows the name without outer spaces, and the field accepts no more than 100 characters. | Pass |
+| Move Tempo across its full range. | The value changes from 60 through 200 BPM and matches the selected position. | Pass |
+| Move Beat duration across its full range. | The value changes from 1 through 30 seconds and matches the selected position. | Pass |
+| Select each music style. | The selected style appears in the field and summary. | Pass |
+| Open the Style list. | Classical, Popular, Jazz, Folk, Electronic, Soundtrack, World, Religious, and Unknown are available. | Pass |
+| Check Sound categories. | One category field appears for each selected sound. | Pass |
+| Open a sound category list. | Percussion, Rhythmic, Melodic, Ambient, and Transition are available. | Pass |
+| Change a sound category. | The new category stays selected. | Pass |
+| Select **Back to sounds**. | The Sound library opens and keeps your selected sounds. | Pass |
+| Select **Generate beat**. | The button shows `Generating…`, becomes disabled, and then opens the new beat. | Pass |
+| Open a beat that is still processing. | The page shows `Building your beat…` and animated progress graphics. | Pass |
+| Generate a beat as a guest, sign in, and open that beat. | The beat stays available under your signed-in account. | Pass |
+| On the beat page, select **Parameters**. | Parameters opens with your selected sounds and categories. | Pass |
+| On a completed beat, select Play. | Audio plays, and the button changes to Pause. | Pass |
+| Select Pause. | Audio pauses, and the button changes to Play. | Pass |
+| Move the playback-position control. | Playback moves to the selected time. The elapsed time and waveform progress also move. | Pass |
+| Let the beat play. | The elapsed time and played part of the waveform update during playback. | Pass |
+| Let playback reach the end. | Playback stops, and the button changes to Play. | Pass |
+| Select the beat name. | A focused text field shows the current name. | Pass |
+| Enter a new nonblank beat name, then press Enter or move focus away. | The new name is saved and shown. | Pass |
+| While editing a beat name, press Escape. | Editing closes, and the prior name stays. | Pass |
+| Submit a blank or unchanged beat name. | Editing closes, and the name stays unchanged. | Pass |
+| As a member, select **Download WAV** on a completed beat. | The WAV download starts. | Pass |
+| As a guest, select **Sign in to export**. | A message explains that you need an account to export. | Pass |
+| As a member, open My beats. | `Loading your beats…` appears until your list is ready. | Pass |
+| Open My beats when you have no saved beats. | `You have not created any beats yet.` appears. | Pass |
+| View a saved beat. | Its status, name, local date and time, tempo, genre, and duration are visible. | Pass |
+| View a beat that is still processing. | The beat shows `processing`, and Download WAV is not visible. | Pass |
+| View a completed beat. | Open beat and Download WAV are visible. | Pass |
+| Select **Open beat** or **View progress**. | The selected beat opens. | Pass |
+| Select **Download WAV** in My beats. | The button shows `Preparing…`, becomes disabled, and starts the download. | Pass |
+| Select **Delete** on a beat. | A dialog shows the beat name and warns that its audio will be permanently deleted. | Pass |
+| In the beat deletion dialog, select Cancel, Close, Escape, or the area outside the dialog. | The dialog closes, and the beat stays. | Pass |
+| In the beat deletion dialog, select **Delete beat**. | The button shows `Deleting…`, and the beat disappears after deletion. | Pass |
+| Delete the beat that is currently open in Listen & export. | The beat disappears, and Listen & export no longer opens it. | Pass |
+| Open How-to. | Three numbered steps explain sound selection, settings, generation, playback, and member download. | Pass |
+| On How-to, select **Create a beat**. | The Sound library opens. | Pass |
+| As a member, open Profile. | Your saved username and read-only Google email are visible. | Pass |
+| Enter a new username. | The field shows the new text. | Pass |
+| Clear the username. | Save changes is disabled. | Pass |
+| Enter a nonblank username, then select **Save changes**. | The button shows `Saving…`, becomes disabled, and saves the name without outer spaces. | Pass |
+| Try to edit the email address. | The email cannot be changed. | Pass |
+| Select **Sign out**. | The button shows `Signing out…`. The Sign in page opens, and your prior session work is cleared. | Pass |
+| Select sounds and categories, then reload the same browser tab. | Your selected sounds and categories return. | Pass |
+| Generate a beat as a guest, then reload the same browser tab. | The same beat opens again. | Pass |
+| Use a wide screen and check every page. | All content is visible, aligned, and usable. Nothing overlaps or is cut off. | Pass |
+| Use a vertical mobile screen and check every page. | All content is visible, aligned, and usable. Nothing overlaps or is cut off. | Pass |
+| Use a square screen and check every page. | All content is visible, aligned, and usable. Nothing overlaps or is cut off. | Pass |
