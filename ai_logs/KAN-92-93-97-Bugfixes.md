@@ -17,6 +17,10 @@
 
 ****Many of these are bugs that surfaced in end-to-end manual testing (information included in this branch under docs)**
 
+* I used AI to make my wording more brief and readable describing the manual tests I did, but all test cases are my own. The conversation doing the cleanup is in the chat log.
+
+
+
 ## Resource Usage
 
 ChatGPT 5.6 Sol plan and standard mode - no token estimate is available, but used 98% of my 5 hour limit (17% of my weekly limit)
@@ -909,3 +913,58 @@ Typechecking and backend syntax validation pass.
 
 Fixed the narrow-screen gap. The beat title previously retained a `320px` flex basis after the header switched to a vertical layout. It now uses its natural height and sits directly above the download button.
 
+
+# Fix end-to-end test case wording
+
+> keep all test cases in the document, but make the wording as simple as reasonably possible while preserving technical depth
+
+<details><summary>2 previous messages</summary>
+
+> I’ll simplify every row while keeping all 175 cases, their technical conditions, and the blank Outcome cells. I’ll retain necessary terms such as API status codes, route names, timing limits, and authentication states, but explain the actions and results in plainer language.
+>
+> <details><summary>Explored 2 files</summary>
+>
+> - Read `./docs/end-to-end-testing.md`
+> - Read `./docs/end-to-end-testing.md`
+>
+> </details>
+</details>
+
+> Make sure it is worded from the perspective of a user, not technical
+
+<details><summary>4 previous messages</summary>
+
+> I’ll rewrite the cases as actions a tester can perform and results a user can observe. I’ll remove implementation-focused wording such as request names, stored data, internal tokens, and API calls unless the user can directly see their effect. I’ll keep all 175 rows and existing outcomes unchanged.
+>
+> <details><summary>Deleted a file, explored a file</summary>
+>
+> <details><summary>Explored 4 files</summary>
+>
+> - Read `./docs/end-to-end-testing.md`
+> - Read `./docs/end-to-end-testing.md`
+> - Read `./docs/end-to-end-testing.md`
+> - Read `./docs/end-to-end-testing.md`
+>
+> </details>
+>
+> - Deleted `./docs/end-to-end-testing.md` (+0 -182)
+>
+> </details>
+>
+> The first replacement attempt was rejected because the patch format did not allow deleting and recreating the same file in one operation. No partial rewrite was applied. I’ve switched to the supported two-step replacement and am restoring the complete table now.
+>
+> <details><summary>Created a file, ran a command</summary>
+>
+> - Wrote `./docs/end-to-end-testing.md` (+181 -0)
+> - Ran `awk -F'|' 'BEGIN{rows=0;pass=0;blank=0;bad=0} /^\|/ && $2 !~ /^ *User Action/ && $2 !~ /^ *-+ *$/ {rows++; outcome=$4; gsub(/^ +| +$/,"",outcome); if(outcome=="Pass")pass++; else if(outcome=="")blank++; else bad++} END{print "test_cases=" rows; print "pass_outcomes=" pass; print "blank_outcomes=" blank; print "unexpected_outcomes=" bad}' docs/end-to-end-testing.md && wc -l -w docs/end-to-end-testing.md && git diff --check -- docs/end-to-end-testing.md && sed -n '1,14p' docs/end-to-end-testing.md && tail -n 8 docs/end-to-end-testing.md`
+>
+> </details>
+</details>
+
+Updated [end-to-end-testing.md](./docs/end-to-end-testing.md).
+
+- Preserved all 175 test cases.
+- Reworded each case from the user’s perspective.
+- Simplified the document from 6,321 to 3,769 words.
+- Preserved all 174 Pass and one blank outcome
+- Kept observable details such as button states, limits, timing, routes, and error messages.
