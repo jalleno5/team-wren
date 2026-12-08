@@ -16,7 +16,7 @@ The table contains all end-to-end test cases. Ezra Passalacqua manually tested e
 | With no selected sound, select **2 Parameters**. | The current page stays open. | Pass |
 | Before you generate a beat, select **3 Listen & export**. | The current page stays open. | Pass |
 | Go to a beat address with an ID that does not exist. | The My beats page opens. | Pass |
-| Go to a beat address for another user's beat. | The My beats page opens. | |
+| Go to a beat address for another user's beat. | The My beats page opens. | Pass |
 | Sign in and go to `/beat?id={saved-beat-id}` with one of your beat IDs. | The selected beat opens. | Pass |
 | Open the app while the service is available. | No service warning is visible. | Pass |
 | Open the app while the service is unavailable. | A warning says that the Encore API is unavailable. | Pass |
@@ -179,3 +179,4 @@ The table contains all end-to-end test cases. Ezra Passalacqua manually tested e
 | Use a wide screen and check every page. | All content is visible, aligned, and usable. Nothing overlaps or is cut off. | Pass |
 | Use a vertical mobile screen and check every page. | All content is visible, aligned, and usable. Nothing overlaps or is cut off. | Pass |
 | Use a square screen and check every page. | All content is visible, aligned, and usable. Nothing overlaps or is cut off. | Pass |
+
