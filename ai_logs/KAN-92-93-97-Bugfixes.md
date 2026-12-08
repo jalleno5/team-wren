@@ -17,15 +17,12 @@
 
 ****Many of these are bugs that surfaced in end-to-end manual testing (information included in this branch under docs)**
 
-* I used AI to make my wording more brief and readable describing the manual tests I did, but all test cases are my own. The conversation doing the cleanup is in the chat log.
-
+* I used AI to make my wording more brief and readable describing the manual tests I did, as well as better format my markdown, but all test cases and manual I verified myself. The conversation doing the .md cleanup is in the chat log.
 
 
 ## Resource Usage
 
-ChatGPT 5.6 Sol plan and standard mode - no token estimate is available, but used 98% of my 5 hour limit (17% of my weekly limit)
-
-Tokens Used & Dollar Equivalent (if using a free tier, specify how much of your allocation was used): (E.g., 11.56/200 AIC ~= $0.11)
+ChatGPT 5.6 Sol plan and standard mode - no token estimate is available, but used 98% of my 5 hour limit (17% of my weekly limit) on the $20 / month Pro plan
 
 ## Chat Log
 
