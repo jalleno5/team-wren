@@ -4,7 +4,7 @@ import { ArrowDownToLine, ArrowLeft, ArrowRight, AudioLines, BookOpen, Check, Fl
 import { MIN_TEMPO, MAX_TEMPO, genres, soundCategories as categoryOptions, type SoundCategory, type SoundView } from './model';
 import { ApiError, beatService, healthService, profileService, serviceErrorMessage, soundService, type BeatOutput, type BeatSummary } from './services';
 import { useSession } from './session';
-import { clipAudioBlob, waveformFromBlob, waveformFromUrl } from './audio';
+import { clipAudioBlob, createPcmWavBlob, waveformFromBlob, waveformFromUrl } from './audio';
 function Logo({to='/library',compact=false}:{to?:string;compact?:boolean}){return <Link to={to} className={`brand-logo ${compact?'compact':''}`} aria-label="Encore — home"><span className="brand-wordmark-art" aria-hidden="true"/></Link>;}
 function Wave({values}:{values:number[]}){
   return <div className="wave" aria-hidden="true"><svg viewBox="0 0 240 64" preserveAspectRatio="none">{values.map((peak,i)=>{
@@ -14,8 +14,10 @@ function Wave({values}:{values:number[]}){
 }
 function Modal({title,children,onClose,className=''}:{title:string;children:ReactNode;onClose:()=>void;className?:string}) {
   const ref=useRef<HTMLDialogElement>(null); const titleId=useId();
+  const backdropPressRef=useRef(false);
+  const backdropReleaseRef=useRef(false);
   useEffect(()=>{const dialog=ref.current!;const old=document.activeElement as HTMLElement;dialog.showModal();return()=>{dialog.close();old?.focus();};},[]);
-  return <dialog ref={ref} aria-labelledby={titleId} className={`modal ${className}`.trim()} onCancel={e=>{e.preventDefault();onClose();}} onClick={e=>{if(e.target===e.currentTarget)onClose();}}><div className="modal-heading"><h2 id={titleId}>{title}</h2><button className="icon-button" onClick={onClose} aria-label="Close dialog"><X size={20}/></button></div>{children}</dialog>;
+  return <dialog ref={ref} aria-labelledby={titleId} className={`modal ${className}`.trim()} onCancel={e=>{e.preventDefault();onClose();}} onPointerDown={e=>{backdropPressRef.current=e.target===e.currentTarget;backdropReleaseRef.current=false;}} onPointerUp={e=>{backdropReleaseRef.current=e.target===e.currentTarget;}} onPointerCancel={()=>{backdropPressRef.current=false;backdropReleaseRef.current=false;}} onClick={()=>{const backdropClick=backdropPressRef.current&&backdropReleaseRef.current;backdropPressRef.current=false;backdropReleaseRef.current=false;if(backdropClick)onClose();}}><div className="modal-heading"><h2 id={titleId}>{title}</h2><button className="icon-button" onClick={onClose} aria-label="Close dialog"><X size={20}/></button></div>{children}</dialog>;
 }
 function InfoTip({label,text}:{label:string;text:string}) {
   const id=useId();
@@ -94,10 +96,11 @@ function Workflow() {
 }
 function Shell() {
   const {pathname}=useLocation();
-  const {guest,member,welcomeOpen,dismissWelcome}=useSession();
+  const {guest,welcomeOpen,dismissWelcome}=useSession();
+  const [beatsSignInPrompt,setBeatsSignInPrompt]=useState(false);
   return <div className="app-shell"><header className="app-header"><div className="app-header-inner"><Logo compact/>
-    <nav className="app-nav" aria-label="Main navigation"><Link to="/library" className={['/library','/parameters','/beat'].includes(pathname)?'active':''}><AudioLines size={19}/><span>Create a beat</span></Link>{member&&<NavLink to="/beats"><History size={18}/><span>My beats</span></NavLink>}<NavLink to="/how-to"><BookOpen size={18}/><span>How-to</span></NavLink>{guest?<Link to="/login"><span className="guest-avatar">G</span><span>Sign in</span></Link>:<NavLink to="/profile"><User size={19}/><span>Profile</span></NavLink>}</nav>
-  </div></header><div className="workspace"><Workflow/><Outlet/></div>{welcomeOpen&&<WelcomeDialog onClose={dismissWelcome}/>}</div>;
+    <nav className="app-nav" aria-label="Main navigation"><Link to="/library" className={['/library','/parameters','/beat'].includes(pathname)?'active':''}><AudioLines size={19}/><span>Beat creator</span></Link><NavLink to="/beats" onClick={event=>{if(guest){event.preventDefault();setBeatsSignInPrompt(true);}}}><History size={18}/><span>My beats</span></NavLink><NavLink to="/how-to"><BookOpen size={18}/><span>How-to</span></NavLink>{guest?<Link to="/login"><span className="guest-avatar">G</span><span>Sign in</span></Link>:<NavLink to="/profile"><User size={19}/><span>Profile</span></NavLink>}</nav>
+  </div></header><div className="workspace"><Workflow/><Outlet/></div>{welcomeOpen&&<WelcomeDialog onClose={dismissWelcome}/>} {beatsSignInPrompt&&<SignInPrompt message="Sign in to view and manage your saved beats." returnTo="/beats" onClose={()=>setBeatsSignInPrompt(false)}/>}</div>;
 }
 function WelcomeDialog({onClose}:{onClose:()=>void}) {
   return <Modal title="Welcome to Encore" onClose={onClose} className="welcome-modal"><div className="welcome-content"><p>Turn everyday sounds into a beat in just a few steps.</p><div className="welcome-actions"><Link className="button secondary" to="/how-to" onClick={onClose}><BookOpen size={17}/>See how Encore works</Link><Link className="button primary" to="/library" onClick={onClose}><AudioLines size={17}/>Create a beat</Link></div></div></Modal>;
@@ -133,12 +136,14 @@ function FlagDialog({sound,busy,error,onClose,onSubmit}:{sound:SoundView;busy:bo
     </div>
   </Modal>;
 }
-function SignInPrompt({message,onClose}:{message:string;onClose:()=>void}) {
-  const location=useLocation();const returnTo=`${location.pathname}${location.search}`;
-  return <Modal title="Sign in to continue" onClose={onClose}><p className="muted">{message}</p><div className="modal-actions"><button className="button secondary" onClick={onClose}>Not now</button><Link className="button primary" to={`/login?returnTo=${encodeURIComponent(returnTo)}`}>Go to sign in</Link></div></Modal>;
+function SignInPrompt({message,onClose,returnTo}:{message:string;onClose:()=>void;returnTo?:string}) {
+  const location=useLocation();const destination=returnTo??`${location.pathname}${location.search}`;
+  return <Modal title="Sign in to continue" onClose={onClose}><p className="muted">{message}</p><div className="modal-actions"><button className="button secondary" onClick={onClose}>Not now</button><Link className="button primary" to={`/login?returnTo=${encodeURIComponent(destination)}`}>Go to sign in</Link></div></Modal>;
 }
 
 type RecordingPhase='idle'|'requesting'|'countdown'|'recording'|'review'|'saving'|'error';
+const COUNTDOWN_DURATION_MS=3000;
+const RECORDING_DURATION_MS=1500;
 function RecordDialog({onClose,onSaved}:{onClose:()=>void;onSaved:(sound:SoundView)=>void}) {
   const [phase,setPhase]=useState<RecordingPhase>('idle');
   const [countdown,setCountdown]=useState(3);
@@ -154,29 +159,39 @@ function RecordDialog({onClose,onSaved}:{onClose:()=>void;onSaved:(sound:SoundVi
   const audioRef=useRef<HTMLAudioElement>(null);
   const trimTrackRef=useRef<HTMLDivElement>(null);
   const draggingRef=useRef<'start'|'end'|null>(null);
-  const recorderRef=useRef<MediaRecorder|null>(null);
   const streamRef=useRef<MediaStream|null>(null);
   const countdownAudioRef=useRef<AudioContext|null>(null);
+  const captureSourceRef=useRef<MediaStreamAudioSourceNode|null>(null);
+  const captureProcessorRef=useRef<ScriptProcessorNode|null>(null);
+  const captureSinkRef=useRef<GainNode|null>(null);
+  const countdownFrameRef=useRef<number|null>(null);
   const previewFrameRef=useRef<number|null>(null);
   const timersRef=useRef<ReturnType<typeof setTimeout>[]>([]);
+  const captureVersionRef=useRef(0);
   const trimEdgeInset=8;
 
   const clearResources=()=>{
+    captureVersionRef.current+=1;
     timersRef.current.forEach(clearTimeout);
     timersRef.current=[];
+    if(countdownFrameRef.current!==null)cancelAnimationFrame(countdownFrameRef.current);
+    countdownFrameRef.current=null;
     if(previewFrameRef.current!==null)cancelAnimationFrame(previewFrameRef.current);
     previewFrameRef.current=null;
-    if(recorderRef.current?.state==='recording')recorderRef.current.stop();
+    if(captureProcessorRef.current)captureProcessorRef.current.onaudioprocess=null;
+    try{captureSourceRef.current?.disconnect();}catch{/* Already disconnected. */}
+    try{captureProcessorRef.current?.disconnect();}catch{/* Already disconnected. */}
+    try{captureSinkRef.current?.disconnect();}catch{/* Already disconnected. */}
+    captureSourceRef.current=null;captureProcessorRef.current=null;captureSinkRef.current=null;
     streamRef.current?.getTracks().forEach(track=>track.stop());
     streamRef.current=null;
-    recorderRef.current=null;
     if(countdownAudioRef.current){void countdownAudioRef.current.close().catch(()=>undefined);countdownAudioRef.current=null;}
   };
-  const playCountdownBeep=(final=false)=>{
+  const playCountdownBeep=(frequency=760)=>{
     const context=countdownAudioRef.current;if(!context)return;
     void context.resume().then(()=>{
       const oscillator=context.createOscillator();const gain=context.createGain();const now=context.currentTime;
-      oscillator.type='sine';oscillator.frequency.setValueAtTime(final?1040:760,now);
+      oscillator.type='sine';oscillator.frequency.setValueAtTime(frequency,now);
       gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.18,now+.01);gain.gain.exponentialRampToValueAtTime(.0001,now+.13);
       oscillator.connect(gain);gain.connect(context.destination);oscillator.start(now);oscillator.stop(now+.14);
     }).catch(()=>undefined);
@@ -191,30 +206,81 @@ function RecordDialog({onClose,onSaved}:{onClose:()=>void;onSaved:(sound:SoundVi
   const startCapture=async()=>{
     setError('');setPhase('requesting');
     try{
-      if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==='undefined')throw new Error('Audio recording is not supported in this browser.');
-      if(typeof AudioContext!=='undefined')try{countdownAudioRef.current=new AudioContext();void countdownAudioRef.current.resume().catch(()=>undefined);}catch{/* Recording can continue without countdown audio. */}
+      if(!navigator.mediaDevices?.getUserMedia||typeof AudioContext==='undefined')throw new Error('Audio recording is not supported in this browser.');
+      const context=new AudioContext();
+      countdownAudioRef.current=context;
+      await context.resume();
       const stream=await navigator.mediaDevices.getUserMedia({audio:true});
       streamRef.current=stream;
-      const recorder=new MediaRecorder(stream);
-      recorderRef.current=recorder;
-      const chunks:BlobPart[]=[];
-      recorder.ondataavailable=event=>{if(event.data.size)chunks.push(event.data);};
-      recorder.onerror=()=>{clearResources();setError('The recording could not be completed. Please try again.');setPhase('error');};
-      recorder.onstop=()=>{
+      const captureVersion=++captureVersionRef.current;
+      const source=context.createMediaStreamSource(stream);
+      const processor=context.createScriptProcessor(1024,Math.max(1,Math.min(2,source.channelCount||1)),1);
+      const sink=context.createGain();sink.gain.value=0;
+      source.connect(processor);processor.connect(sink);sink.connect(context.destination);
+      captureSourceRef.current=source;captureProcessorRef.current=processor;captureSinkRef.current=sink;
+      const targetFrames=Math.round(context.sampleRate*RECORDING_DURATION_MS/1000);
+      let capturedChannels:Float32Array[]|null=null;
+      let capturedFrames=0;
+      let captureArmed=false;
+      let captureStarted=false;
+      const releaseCapture=()=>{
+        processor.onaudioprocess=null;
+        try{source.disconnect();}catch{/* Already disconnected. */}
+        try{processor.disconnect();}catch{/* Already disconnected. */}
+        try{sink.disconnect();}catch{/* Already disconnected. */}
+        if(captureSourceRef.current===source)captureSourceRef.current=null;
+        if(captureProcessorRef.current===processor)captureProcessorRef.current=null;
+        if(captureSinkRef.current===sink)captureSinkRef.current=null;
         stream.getTracks().forEach(track=>track.stop());
-        streamRef.current=null;
-        const blob=new Blob(chunks,{type:recorder.mimeType||'audio/webm'});
-        if(!blob.size){setError('No audio was captured. Check your microphone and try again.');setPhase('error');return;}
-        const url=URL.createObjectURL(blob);
-        setRecordingBlob(blob);setRecordingUrl(url);setTrimStart(0);setTrimEnd(1.5);setPhase('review');
-        waveformFromBlob(blob,72).then(setRecordingWaveform).catch(()=>setRecordingWaveform(Array.from({length:72},()=>0)));
+        if(streamRef.current===stream)streamRef.current=null;
+        if(countdownAudioRef.current===context){countdownAudioRef.current=null;void context.close().catch(()=>undefined);}
+        timersRef.current.forEach(clearTimeout);timersRef.current=[];
+      };
+      processor.onaudioprocess=event=>{
+        if(!captureArmed||captureVersion!==captureVersionRef.current)return;
+        if(!captureStarted){captureStarted=true;setPhase('recording');playCountdownBeep(1040);}
+        const input=event.inputBuffer;
+        if(!capturedChannels)capturedChannels=Array.from({length:input.numberOfChannels},()=>new Float32Array(targetFrames));
+        const frameCount=Math.min(input.length,targetFrames-capturedFrames);
+        for(let channel=0;channel<capturedChannels.length;channel++)capturedChannels[channel].set(input.getChannelData(Math.min(channel,input.numberOfChannels-1)).subarray(0,frameCount),capturedFrames);
+        capturedFrames+=frameCount;
+        if(capturedFrames<targetFrames)return;
+        captureArmed=false;releaseCapture();
+        if(captureVersion!==captureVersionRef.current||!capturedChannels)return;
+        try{
+          const captured=createPcmWavBlob(capturedChannels,context.sampleRate);
+          const exactDuration=targetFrames/context.sampleRate;
+          const url=URL.createObjectURL(captured);
+          setDuration(exactDuration);setRecordingBlob(captured);setRecordingUrl(url);setTrimStart(0);setTrimEnd(exactDuration);setPhase('review');
+          waveformFromBlob(captured,72).then(setRecordingWaveform).catch(()=>setRecordingWaveform(Array.from({length:72},()=>0)));
+        }catch(reason){setError(serviceErrorMessage(reason));setPhase('error');}
       };
       setPhase('countdown');setCountdown(3);playCountdownBeep();
-      [2,1].forEach((value,index)=>timersRef.current.push(setTimeout(()=>{setCountdown(value);playCountdownBeep(value===1);},(index+1)*1000)));
-      timersRef.current.push(setTimeout(()=>{
-        recorder.start();setPhase('recording');
-        timersRef.current.push(setTimeout(()=>{if(recorder.state==='recording')recorder.stop();},1500));
-      },3000));
+      let countdownDeadline=0;
+      let shownCountdown=3;
+      const updateCountdown=()=>{
+        const remaining=countdownDeadline-performance.now();
+        if(remaining<=0){
+          countdownFrameRef.current=null;
+          captureArmed=true;
+          timersRef.current.push(setTimeout(()=>{
+            if(!captureArmed||captureVersion!==captureVersionRef.current)return;
+            captureArmed=false;releaseCapture();setError('The microphone did not provide audio in time. Please try again.');setPhase('error');
+          },5000));
+          return;
+        }
+        const nextCountdown=Math.max(1,Math.ceil(remaining/1000));
+        if(nextCountdown!==shownCountdown){shownCountdown=nextCountdown;setCountdown(nextCountdown);playCountdownBeep();}
+        countdownFrameRef.current=requestAnimationFrame(updateCountdown);
+      };
+      // Wait through a paint before starting the clock so rendering the initial
+      // "3" cannot consume part of its one-second interval.
+      countdownFrameRef.current=requestAnimationFrame(()=>{
+        countdownFrameRef.current=requestAnimationFrame(()=>{
+          countdownDeadline=performance.now()+COUNTDOWN_DURATION_MS;
+          updateCountdown();
+        });
+      });
     }catch(reason){
       clearResources();
       const denied=reason instanceof DOMException&&(['NotAllowedError','SecurityError'].includes(reason.name));
@@ -226,7 +292,7 @@ function RecordDialog({onClose,onSaved}:{onClose:()=>void;onSaved:(sound:SoundVi
     if(!recordingBlob)return;
     if(!title.trim()){setError('Enter a name for this recording before saving.');return;}
     setPhase('saving');setError('');
-    try{const clipped=await clipAudioBlob(recordingBlob,trimStart,trimEnd);const sound=await soundService.uploadRecording({name:title.trim(),blob:clipped.blob,trimStartSeconds:0,trimEndSeconds:clipped.durationSeconds});onSaved(sound);onClose();}
+    try{const fullSelection=trimStart<=.005&&Math.abs(trimEnd-duration)<=.005;const prepared=fullSelection?{blob:recordingBlob,durationSeconds:trimEnd}:{...await clipAudioBlob(recordingBlob,trimStart,trimEnd)};const sound=await soundService.uploadRecording({name:title.trim(),blob:prepared.blob,trimStartSeconds:0,trimEndSeconds:prepared.durationSeconds});onSaved(sound);onClose();}
     catch(reason){setError(serviceErrorMessage(reason));setPhase('review');}
   };
   const previewSelection=async()=>{
@@ -263,7 +329,7 @@ function RecordDialog({onClose,onSaved}:{onClose:()=>void;onSaved:(sound:SoundVi
       {phase==='requesting'&&<><Mic size={34}/><strong>Waiting for microphone…</strong><span>Approve access in your browser to begin the countdown.</span></>}
       {phase==='countdown'&&<><strong className="countdown-number">{countdown}</strong><span>Get your sound ready</span></>}
       {phase==='recording'&&<><span className="recording-pulse"/><strong>Recording…</strong><span>Capturing 1.5 seconds</span></>}
-      {phase==='review'&&recordingUrl&&<><strong>Drag the waveform edges to trim</strong><label className="form-label recording-title">Recording name<input value={title} maxLength={80} onChange={event=>setTitle(event.target.value)} /></label><audio ref={audioRef} className="visually-hidden" src={recordingUrl} preload="metadata" onLoadedMetadata={event=>{const next=Number.isFinite(event.currentTarget.duration)?event.currentTarget.duration:1.5;setDuration(next);setTrimEnd(next);}} onPlay={()=>setPreviewing(true)} onPause={()=>{setPreviewing(false);if(previewFrameRef.current!==null)cancelAnimationFrame(previewFrameRef.current);previewFrameRef.current=null;}} onEnded={()=>setPreviewing(false)} onTimeUpdate={event=>{if(event.currentTarget.currentTime>=trimEnd){event.currentTarget.currentTime=trimEnd;event.currentTarget.pause();}}}/><div className="trim-editor">
+      {phase==='review'&&recordingUrl&&<><strong>Drag the waveform edges to trim</strong><label className="form-label recording-title">Recording name<input value={title} maxLength={80} onChange={event=>setTitle(event.target.value)} /></label><audio ref={audioRef} className="visually-hidden" src={recordingUrl} preload="metadata" onLoadedMetadata={event=>{const measured=Number.isFinite(event.currentTarget.duration)?event.currentTarget.duration:RECORDING_DURATION_MS/1000;const next=Math.min(measured,RECORDING_DURATION_MS/1000);setDuration(next);setTrimEnd(next);}} onPlay={()=>setPreviewing(true)} onPause={()=>{setPreviewing(false);if(previewFrameRef.current!==null)cancelAnimationFrame(previewFrameRef.current);previewFrameRef.current=null;}} onEnded={()=>setPreviewing(false)} onTimeUpdate={event=>{if(event.currentTarget.currentTime>=trimEnd){event.currentTarget.currentTime=trimEnd;event.currentTarget.pause();}}}/><div className="trim-editor">
         <div ref={trimTrackRef} className="trim-track" onPointerMove={dragTrim} onPointerUp={()=>{draggingRef.current=null;}} onPointerCancel={()=>{draggingRef.current=null;}}>
           <div className="trim-waveform-bars" aria-hidden="true">{recordingWaveform.map((value,index)=><span key={index} style={{height:`${Math.max(3,value*100)}%`}}/>)}</div>
           <div className="trim-selection" style={{left:trimPosition(trimStart),width:trimWidth}} aria-hidden="true"/>
@@ -319,6 +385,7 @@ function LibraryPage() {
     audio.currentTime=playback.trimStartSeconds;
     audio.addEventListener('timeupdate',()=>{if(playback.trimEndSeconds!==undefined&&audio.currentTime>=playback.trimEndSeconds)audio.pause();});
     await audio.play();
+    if(playback.trimEndSeconds!==undefined)setTimeout(()=>{if(!audio.paused)audio.pause();},Math.max(0,playback.trimEndSeconds-playback.trimStartSeconds)*1000);
   };
   const openPrivateLibrary=()=>{if(guest){setSignInPrompt('Guest mode includes community sounds only. Sign in to access your private sound library.');return;}setTab('mine');};
   const openRecorder=()=>{if(guest){setSignInPrompt('Sign in to record and save your own sounds.');return;}setServiceError('');setDialog({type:'Record sound'});};
@@ -372,16 +439,20 @@ function Parameters() {
   const [beatName,setBeatName]=useState('');
   const [generating,setGenerating]=useState(false);
   const [error,setError]=useState('');
+  const [guestLimitReached,setGuestLimitReached]=useState(false);
   const navigate=useNavigate();
+  const percussionCount=selectedSounds.filter(sound=>soundCategories[sound.id]==='percussion').length;
+  const requiredPercussionCount=selectedSounds.length===1?1:2;
   const generate=async()=>{
     if(!selectedSounds.length){setError('Select at least one sound before generating a beat.');return;}
-    setGenerating(true);setError('');
+    if(percussionCount<requiredPercussionCount){setGuestLimitReached(false);setError(requiredPercussionCount===1?'Classify the selected sound as Percussion before generating your beat.':'Classify at least two sounds as Percussion before generating your beat.');return;}
+    setGenerating(true);setError('');setGuestLimitReached(false);
     try{
       const beat=await beatService.generate({sounds:selectedSounds.map(sound=>({soundId:sound.id,category:soundCategories[sound.id]})),parameters:{tempo,genre,durationSeconds},guest,title:beatName.trim()||undefined});
       if(guest&&beat.guestToken)setPendingGuestBeat({id:beat.id,token:beat.guestToken});
       setGeneratedBeatId(beat.id);
       navigate(`/beat?id=${encodeURIComponent(beat.id)}`);
-    }catch(reason){setError(serviceErrorMessage(reason));}finally{setGenerating(false);}
+    }catch(reason){setGuestLimitReached(guest&&reason instanceof ApiError&&reason.status===429);setError(serviceErrorMessage(reason));}finally{setGenerating(false);}
   };
   return <main className="page"><PageHeader title="Set beat parameters" description="Name your beat and choose its tempo, duration, and style."/>
     <div className="parameters-layout"><section className="panel parameter-panel">
@@ -393,25 +464,24 @@ function Parameters() {
         <input id="duration" aria-label="Beat duration" type="range" min={1} max={30} value={durationSeconds} onChange={event=>setDurationSeconds(Number(event.target.value))}/>
         <div className="range-labels"><span>1 second</span><span>30 seconds</span></div></div>
       <div className="parameter-option"><SelectField label="Style / genre" value={genre} options={genres} onChange={setGenre}/></div>
-      <fieldset className="sound-category-list"><legend>Sound categories</legend><p className="muted">Adjust how each sound is used in this beat.</p>{selectedSounds.map(sound=><SelectField key={sound.id} label={sound.name} value={soundCategories[sound.id]} options={categoryOptions} onChange={value=>setSoundCategory(sound.id,value as SoundCategory)}/>)}</fieldset>
+      <fieldset className="sound-category-list"><legend>Sound categories</legend><p className="muted">Adjust how each sound is used in this beat.</p><p className="parameter-requirement"><strong>Required:</strong> A one-sound beat needs one Percussion sound; beats with multiple sounds need at least two. Currently {percussionCount} of {requiredPercussionCount}.</p>{selectedSounds.map(sound=><SelectField key={sound.id} label={sound.name} value={soundCategories[sound.id]} options={categoryOptions} onChange={value=>{setError('');setGuestLimitReached(false);setSoundCategory(sound.id,value as SoundCategory);}}/>)}</fieldset>
     </section><aside className="panel session-summary"><h2>Your settings</h2>{[['Name',beatName.trim()||'Untitled beat'],['Sounds',String(selectedSounds.length)],['Tempo',`${tempo} BPM`],['Duration',`${durationSeconds} seconds`],['Style',genre]].map(([label,value])=><div className="summary-row" key={label}><span>{label}</span><strong>{value}</strong></div>)}
-      <button className="button primary full" onClick={generate} disabled={generating||!selectedSounds.length}>{generating?'Generating…':'Generate beat'}</button>{error&&<p className="service-message error" role="alert">{error}</p>}<Link className="back-link" to="/library"><ArrowLeft size={14}/>Back to sounds</Link>
+      <button className="button primary full" onClick={generate} disabled={generating||!selectedSounds.length}>{generating?'Generating…':'Generate beat'}</button>{error&&<p className="service-message error" role="alert">{guestLimitReached&&error.includes('Sign in')?<>{error.slice(0,error.indexOf('Sign in'))}<Link to={`/login?returnTo=${encodeURIComponent('/parameters')}`}>Sign in</Link>{error.slice(error.indexOf('Sign in')+'Sign in'.length)}</>:error}</p>}<Link className="back-link" to="/library"><ArrowLeft size={14}/>Back to sounds</Link>
     </aside></div>
   </main>;
 }
 function GenerationLoading({status}:{status:BeatOutput['status']}){
-  const [elapsed,setElapsed]=useState(0);
-  useEffect(()=>{const timer=setInterval(()=>setElapsed(value=>value+1),1000);return()=>clearInterval(timer);},[]);
   const processing=status==='processing';
   return <div className="generation-loading" role="status" aria-live="polite">
     <div className="generation-pulse" aria-hidden="true"><span/><span/><span/></div>
     <div className="generation-bars" aria-hidden="true">{Array.from({length:32},(_,index)=><span key={index} style={{height:`${22+((index*17)%68)}%`,animationDelay:`-${(index%8)*.11}s`}}/>)}</div>
-    <div><strong>{processing?'Building your beat…':'Preparing your sounds…'}</strong><p>{processing?'The generator is arranging and rendering your audio.':'Your samples and parameters are waiting for the generator.'}</p><small>{elapsed} seconds elapsed</small></div>
+    <div><strong>{processing?'Building your beat…':'Preparing your sounds…'}</strong><p>{processing?'The generator is arranging and rendering your audio.':'Your samples and parameters are waiting for the generator.'}</p></div>
   </div>;
 }
 function BeatEditor() {
   const {guest,member,pendingGuestBeat,setPendingGuestBeat}=useSession();
   const [signInPrompt,setSignInPrompt]=useState(false);
+  const navigate=useNavigate();
   const {search}=useLocation();
   const beatId=new URLSearchParams(search).get('id')??'';
   const [output,setOutput]=useState<BeatOutput|null>(null);
@@ -447,10 +517,10 @@ function BeatEditor() {
           await wait();
         }
         if(!controller.signal.aborted){setError('This beat is taking longer than expected. Reopen this page later to check its progress.');setLoading(false);}
-      }catch(reason){if(!controller.signal.aborted){setError(serviceErrorMessage(reason));setLoading(false);}}
+      }catch(reason){if(!controller.signal.aborted){if(reason instanceof ApiError&&reason.status===404){navigate('/beats',{replace:true});return;}setError(serviceErrorMessage(reason));setLoading(false);}}
     };
     load();return()=>{controller.abort();if(timer)clearTimeout(timer);};
-  },[beatId,guest,member,pendingGuestBeat]);
+  },[beatId,guest,member,navigate,pendingGuestBeat]);
   const duration=output?.durationSeconds??0;
   const values=output?.waveform??[];
   const togglePlayback=async()=>{const audio=audioRef.current;if(!audio||!output?.audioUrl)return;if(audio.paused)await audio.play();else audio.pause();};
@@ -526,17 +596,18 @@ function HowTo() {
 function Profile() {
   const {signOut}=useSession();
   const navigate=useNavigate();
-  const [username,setUsername]=useState('Alex Morgan');
-  const [email,setEmail]=useState('alex.morgan@example.com');
+  const [username,setUsername]=useState('');
+  const [email,setEmail]=useState('');
+  const [loading,setLoading]=useState(true);
   const [busy,setBusy]=useState('');
   const [error,setError]=useState('');
   const run=async(label:string,operation:()=>Promise<unknown>)=>{setBusy(label);setError('');try{await operation();}catch(reason){setError(serviceErrorMessage(reason));}finally{setBusy('');}};
-  useEffect(()=>{let current=true;profileService.get().then(profile=>{if(current){setUsername(profile.username);setEmail(profile.email);}}).catch(reason=>{if(current)setError(serviceErrorMessage(reason));});return()=>{current=false;};},[]);
+  useEffect(()=>{let current=true;profileService.get().then(profile=>{if(current){setUsername(profile.username);setEmail(profile.email);}}).catch(reason=>{if(current)setError(serviceErrorMessage(reason));}).finally(()=>{if(current)setLoading(false);});return()=>{current=false;};},[]);
   return <main className="page"><PageHeader title="Profile" description="Manage your profile and account settings."/><section className="panel profile-panel">
-    <div className="form-stack"><label>Username<input value={username} onChange={event=>setUsername(event.target.value)}/></label><label>Email address<input value={email} readOnly aria-readonly="true"/><span className="field-help">Email is managed by your Google account.</span></label>
+    {loading?<p className="muted" role="status">Loading profile…</p>:<><div className="form-stack"><label>Username<input value={username} onChange={event=>setUsername(event.target.value)}/></label><label>Email address<input value={email} readOnly aria-readonly="true"/><span className="field-help">Email is managed by your Google account.</span></label>
       <div className="account-help"><LockKeyhole size={20}/><div><strong>Password & account security</strong><p>Manage your password through Google.</p></div></div>
       <button className="button primary" disabled={busy==='save'||!username.trim()} onClick={()=>run('save',()=>profileService.update({username:username.trim()}))}>{busy==='save'?'Saving…':'Save changes'}</button>
       {error&&<p className="service-message error" role="alert">{error}</p>}
-    </div><div className="profile-signout"><button className="button secondary" disabled={busy==='signout'} onClick={()=>run('signout',async()=>{await signOut();navigate('/login',{replace:true});})}><LogOut size={16}/>{busy==='signout'?'Signing out…':'Sign out'}</button></div>
+    </div><div className="profile-signout"><button className="button secondary" disabled={busy==='signout'} onClick={()=>run('signout',async()=>{await signOut();navigate('/login',{replace:true});})}><LogOut size={16}/>{busy==='signout'?'Signing out…':'Sign out'}</button></div></>}
   </section></main>;
 }
