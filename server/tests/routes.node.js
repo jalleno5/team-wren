@@ -302,3 +302,48 @@ test('deleting a beat that isn\'t yours gives a 404', async () => {
   const db = fakeDb({ beats: { data: null, error: null } })
   await assert.rejects(call('DELETE', '/api/beats/beat-1', { db, user: me }), { status: 404 })
 })
+
+// simple success cases
+
+test('you can change your username', async () => {
+  const db = fakeDb({ users: { data: { id: me.id, username: 'new_name' }, error: null } })
+  const { status, body } = await call('PATCH', '/api/profile', { body: { username: '  new_name  ' }, db, user: me })
+
+  assert.equal(status, 200)
+  assert.equal(body.username, 'new_name')
+  // the extra spaces are trimmed before saving
+  assert.deepEqual(db.queries[0].steps[0], ['update', { username: 'new_name' }])
+})
+
+test('you can delete your own sound', async () => {
+  const db = fakeDb({ sounds: { data: soundRow(), error: null } })
+  const { status } = await call('DELETE', '/api/sounds/sound-1', { db, user: me })
+
+  assert.equal(status, 204)
+  // the first query finds the sound and the second one deletes it
+  assert.deepEqual(db.queries[1].steps, [['delete'], ['eq', 'id', 'sound-1']])
+})
+
+test('a missing sound gives a 404', async () => {
+  const db = fakeDb({ sounds: { data: null, error: null } })
+  await assert.rejects(call('GET', '/api/sounds/sound-1/playback', { db }), { status: 404 })
+})
+
+test('beats list only asks for your beats and shows the length in seconds', async () => {
+  const beatRow = { id: 'beat-1', user_id: me.id, title: 'Test beat', duration_in_ms: 2500, sounds_beats: [] }
+  const db = fakeDb({ beats: { data: [beatRow], error: null } })
+  const { status, body } = await call('GET', '/api/beats', { db, user: me })
+
+  assert.equal(status, 200)
+  assert.equal(body[0].duration_seconds, 2.5)
+  assert.deepEqual(db.queries[0].steps[1], ['eq', 'user_id', me.id])
+})
+
+test('you can rename your own beat', async () => {
+  const db = fakeDb({ beats: { data: { id: 'beat-1', title: 'New title' }, error: null } })
+  const { status, body } = await call('PATCH', '/api/beats/beat-1', { body: { title: 'New title' }, db, user: me })
+
+  assert.equal(status, 200)
+  assert.equal(body.title, 'New title')
+  assert.deepEqual(db.queries[0].steps[0], ['update', { title: 'New title' }])
+})
