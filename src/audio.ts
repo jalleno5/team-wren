@@ -3,6 +3,12 @@ export interface ClippedAudio {
   durationSeconds:number;
 }
 
+export function createPcmWavBlob(channels:Float32Array[],sampleRate:number):Blob{
+  if(!channels.length||!channels[0]?.length)throw new Error('No audio samples were captured.');
+  const frameCount=Math.min(...channels.map(channel=>channel.length));
+  return new Blob([encodeWave(channels,sampleRate,frameCount)],{type:'audio/wav'});
+}
+
 export async function waveformFromBlob(source:Blob,barCount=48):Promise<number[]>{
   return waveformFromBuffer(await source.arrayBuffer(),barCount);
 }

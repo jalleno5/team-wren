@@ -1043,6 +1043,19 @@ input[type=range] {
   border-left: 3px solid #c84431;
 }
 
+.service-message.error a {
+  color: inherit;
+  font-weight: 800;
+  text-decoration: underline;
+}
+
+.parameter-requirement {
+  margin: -6px 0 16px;
+  color: #5a6380;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .visually-hidden {
   position: absolute !important;
   width: 1px;
@@ -1247,6 +1260,11 @@ input[type=range] {
 
   .audio-output-heading {
     flex-direction: column;
+  }
+
+  .audio-output-heading .beat-output-title {
+    flex: 0 1 auto;
+    width: 100%;
   }
 
   .audio-output-heading .button {
