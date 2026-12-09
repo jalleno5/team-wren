@@ -55,7 +55,7 @@ function failIf(error) {
 
 // "creator:users ( username )" = also fetch the owner's username from the users table
 // and name it "creator". Supabase can do this because sounds.user_id points at users.id
-const SOUND_COLUMNS = 'id, user_id, title, visibility, storage_path, classification, created_at, creator:users ( username )'
+const SOUND_COLUMNS = 'id, user_id, title, visibility, storage_path, classification, duration_in_ms, created_at, creator:users ( username )'
 
 // shapes a database row the way the frontend expects (see SoundDto in src/services.ts)
 // storage_path is left out on purpose: the browser gets files through signed links instead
@@ -319,7 +319,7 @@ const routes = {
       .from(BUCKETS[sound.visibility])
       .createSignedUrl(sound.storage_path, SIGNED_URL_SECONDS)
     failIf(error)
-    return reply(200, { url: data.signedUrl, trim_start_seconds: 0 })
+    return reply(200, { url: data.signedUrl, trim_start_seconds: 0, trim_end_seconds: sound.duration_in_ms / 1000 })
   },
 
   // rename, and/or switch between public and private
@@ -421,6 +421,12 @@ const routes = {
     if (sounds.some((sound) => !SOUND_CATEGORIES.includes(sound?.category))) {
       throw new HttpError(400, `Each sound needs a category: ${SOUND_CATEGORIES.join(', ')}`)
     }
+    const requiredPercussionSounds = sounds.length === 1 ? 1 : 2
+    if (sounds.filter((sound) => sound.category === 'percussion').length < requiredPercussionSounds) {
+      throw new HttpError(400, requiredPercussionSounds === 1
+        ? 'The selected sound must be classified as percussion'
+        : 'At least two sounds must be classified as percussion')
+    }
     if (!Number.isInteger(body.speed) || body.speed < MIN_SPEED || body.speed > MAX_SPEED) {
       throw new HttpError(400, `speed must be a whole number from ${MIN_SPEED} to ${MAX_SPEED}`)
     }
@@ -514,19 +520,31 @@ const routes = {
 
   // a guest made a beat then signed in, move the beat to their account
   // needs both the login and the guest token, calling it again after it worked just returns the beat
-  'POST /api/beats/:id/claim': async ({ params, db, user, guestToken }) => {
+  'POST /api/beats/:id/claim': async ({ params, user, guestToken }) => {
     requireUser(user)
     if (!guestToken) throw new HttpError(400, 'Missing X-Guest-Job-Token header')
 
+    // A claim can be submitted twice while authentication and the beat page settle.
+    // Re-read through the trusted client so a concurrent successful claim is treated
+    // as an idempotent retry instead of "saved to another account".
+    const findClaimedByUser = async () => {
+      const { data, error } = await admin
+        .from('beats').select(BEAT_COLUMNS).eq('id', params.id).eq('user_id', user.id).maybeSingle()
+      failIf(error)
+      return data
+    }
+
     // already yours (a retry), just send it back
-    const { data: owned, error } = await db
-      .from('beats').select(BEAT_COLUMNS).eq('id', params.id).eq('user_id', user.id).maybeSingle()
-    failIf(error)
+    const owned = await findClaimedByUser()
     if (owned) return reply(200, await toBeatWithAudio(owned, true))
 
     // 403 not 404 so the frontend shows this message instead of "not built yet"
     const guestBeat = await findGuestBeat(params.id, guestToken)
-    if (!guestBeat) throw new HttpError(403, 'This guest beat has expired or was already saved')
+    if (!guestBeat) {
+      const concurrentlyClaimed = await findClaimedByUser()
+      if (concurrentlyClaimed) return reply(200, await toBeatWithAudio(concurrentlyClaimed, true))
+      throw new HttpError(403, 'This guest beat has expired or was already saved')
+    }
 
     // only take it if it still has no owner so two tabs can't both claim it
     const { data: claimed, error: claimError } = await admin
@@ -537,7 +555,11 @@ const routes = {
       .select(BEAT_COLUMNS)
       .maybeSingle()
     failIf(claimError)
-    if (!claimed) throw new HttpError(409, 'This beat was already saved to another account')
+    if (!claimed) {
+      const concurrentlyClaimed = await findClaimedByUser()
+      if (concurrentlyClaimed) return reply(200, await toBeatWithAudio(concurrentlyClaimed, true))
+      throw new HttpError(409, 'This beat was already saved to another account')
+    }
     return reply(200, await toBeatWithAudio(claimed, true))
   },
 
