@@ -1,319 +1,412 @@
+
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import App from '../App.tsx'
 import { MIN_TEMPO, MAX_TEMPO } from '../model'
- 
+import { ApiError } from '../services'
+
 // hoisted mock fns so they work inside vi.mock factories
 const mockSetSoundCategory = vi.hoisted(() => vi.fn())
 const mockSetGeneratedBeatId = vi.hoisted(() => vi.fn())
 const mockSetPendingGuestBeat = vi.hoisted(() => vi.fn())
-const mockGenerate = vi.hoisted(() => vi.fn().mockResolvedValue({ id: 'beat-123', status: 'queued' }))
- 
-vi.mock('../session', () => ({
-  useSession: vi.fn(() => ({
-    mode: 'member',
-    guest: false,
-    member: true,
-    selectedSounds: [],
-    soundCategories: {},
-    classifyingSounds: false,
-    classificationError: '',
-    pendingGuestBeat: null,
-    generatedBeatId: null,
-    signIn: vi.fn(),
-    enterGuest: vi.fn(),
-    enterDevMember: vi.fn(),
-    consumeReturnTo: vi.fn(() => '/library'),
-    toggleSound: vi.fn(),
-    removeSound: vi.fn(),
-    setSoundCategory: mockSetSoundCategory,
-    prepareParameters: vi.fn().mockResolvedValue(true),
-    setPendingGuestBeat: mockSetPendingGuestBeat,
-    setGeneratedBeatId: mockSetGeneratedBeatId,
-  })),
-}))
- 
+const mockGenerate = vi.hoisted(() => vi.fn())
+const mockGetOutput = vi.hoisted(() => vi.fn())
+
+vi.mock('../session', () => ({ useSession: vi.fn() }))
+
 vi.mock('../services', async () => {
   const actual = await vi.importActual('../services')
   return {
     ...actual,
-    soundService: { list: vi.fn().mockResolvedValue([]), getPlayback: vi.fn(), uploadRecording: vi.fn(), delete: vi.fn(), setVisibility: vi.fn(), flag: vi.fn(), classify: vi.fn() },
-    beatService: {
-      generate: mockGenerate,
-      getOutput: vi.fn().mockResolvedValue({ id: 'beat-123', name: 'Test Beat', status: 'completed', durationSeconds: 8, waveform: [] }),
-      claim: vi.fn(),
-      getDownloadUrl: vi.fn(),
-    },
-    profileService: { get: vi.fn().mockResolvedValue({ id: '1', username: 'Test', email: 'test@test.com' }), update: vi.fn(), uploadPhoto: vi.fn() },
+    healthService: { get: vi.fn().mockResolvedValue({ status: 'ok' }) },
+    soundService: { list: vi.fn().mockResolvedValue([]) },
+    beatService: { generate: mockGenerate, getOutput: mockGetOutput, claim: vi.fn() },
+    profileService: { get: vi.fn().mockResolvedValue({ id: '1', username: 'Test', email: 'test@test.com' }) },
   }
 })
- 
-// import after mocks
+
+// the beat page decodes audio, skip that
+vi.mock('../audio', async () => {
+  const actual = await vi.importActual('../audio')
+  return { ...actual, waveformFromUrl: vi.fn().mockResolvedValue([]) }
+})
+
 import { useSession } from '../session'
-import { sounds } from '../fixtures'
- 
-// two sounds with categories so we pass the RequireSounds guard
-const twoSounds = [sounds[0], sounds[1]]
-const mockCategories = { [sounds[0].id]: 'percussion', [sounds[1].id]: 'melodic' }
- 
+
+// test sounds
+const waveform = [0.2, 0.5, 0.8, 0.4, 0.6, 0.3]
+const twoSounds = [
+  { id: 'ceramic', name: 'Ceramic tap', creator: 'Alex Morgan', owned: true, visibility: 'private', waveform },
+  { id: 'keys', name: 'Keys on the counter', creator: 'Alex Morgan', owned: true, visibility: 'private', waveform },
+]
+
+const goodCategories = { ceramic: 'percussion', keys: 'percussion' }
+
 function renderParameters(sessionOverrides = {}) {
-  const defaultSession = {
+  useSession.mockReturnValue({
     mode: 'member',
     guest: false,
     member: true,
     selectedSounds: twoSounds,
-    soundCategories: mockCategories,
+    soundCategories: goodCategories,
     classifyingSounds: false,
     classificationError: '',
     pendingGuestBeat: null,
     generatedBeatId: null,
+    welcomeOpen: false,
     signIn: vi.fn(),
+    signOut: vi.fn(),
     enterGuest: vi.fn(),
-    enterDevMember: vi.fn(),
     consumeReturnTo: vi.fn(() => '/library'),
     toggleSound: vi.fn(),
+    updateSelectedSound: vi.fn(),
     removeSound: vi.fn(),
     setSoundCategory: mockSetSoundCategory,
     prepareParameters: vi.fn().mockResolvedValue(true),
     setPendingGuestBeat: mockSetPendingGuestBeat,
     setGeneratedBeatId: mockSetGeneratedBeatId,
-  }
-  useSession.mockReturnValue({ ...defaultSession, ...sessionOverrides })
- 
+    dismissWelcome: vi.fn(),
+    ...sessionOverrides,
+  })
+
   return render(
     <MemoryRouter initialEntries={['/parameters']}>
       <App />
     </MemoryRouter>
   )
 }
- 
+
+const generateButton = () => screen.getByRole('button', { name: /generate beat/i })
+
 beforeEach(() => {
   vi.clearAllMocks()
+  mockGenerate.mockReset()
   mockGenerate.mockResolvedValue({ id: 'beat-123', status: 'queued' })
+  mockGetOutput.mockResolvedValue({
+    id: 'beat-123',
+    name: 'Untitled beat',
+    status: 'completed',
+    audioUrl: 'https://example.test/beat.wav',
+    durationSeconds: 10,
+    waveform: []
+  })
 })
- 
+
 describe('Beat Settings Window', () => {
   describe('Beat preferences', () => {
     it.todo("Advanced preferences menu opens")
- 
+
     it('renders the tempo slider with correct min and max', () => {
       renderParameters()
       const slider = screen.getByRole('slider', { name: /tempo/i })
-      expect(slider).toBeDefined()
       expect(Number(slider.getAttribute('min'))).toBe(MIN_TEMPO)
       expect(Number(slider.getAttribute('max'))).toBe(MAX_TEMPO)
     })
- 
+
     it('tempo value updates when the slider changes', () => {
       renderParameters()
-      const slider = screen.getByRole('slider', { name: /tempo/i })
- 
-      fireEvent.change(slider, { target: { value: '140' } })
- 
-      // the output element shows the current tempo
-      const tempoOutput = screen.getByText('140')
-      expect(tempoOutput).toBeDefined()
+      fireEvent.change(screen.getByRole('slider', { name: /tempo/i }), {
+        target: { value: '140' }
+      })
+      expect(screen.getByText('140 BPM')).toBeDefined()
     })
- 
+
+    it('duration slider goes from 1 to 30 seconds and starts at 10', () => {
+      renderParameters()
+      const slider = screen.getByRole('slider', { name: /beat duration/i })
+      expect(slider.getAttribute('min')).toBe('1')
+      expect(slider.getAttribute('max')).toBe('30')
+      expect(slider.value).toBe('10')
+    })
+
     it('genre dropdown renders with all genre options', () => {
       renderParameters()
-      const genreSelect = screen.getByLabelText(/style \/ genre/i)
-      expect(genreSelect).toBeDefined()
- 
-      const options = genreSelect.querySelectorAll('option')
-      const values = [...options].map(o => o.value)
+      const values = [
+        ...screen.getByLabelText(/style \/ genre/i).querySelectorAll('option')
+      ].map(o => o.value)
+
       expect(values).toContain('electronic')
       expect(values).toContain('jazz')
       expect(values).toContain('classical')
     })
- 
+
     it('genre can be changed via the dropdown', () => {
       renderParameters()
       const genreSelect = screen.getByLabelText(/style \/ genre/i)
- 
-      fireEvent.change(genreSelect, { target: { value: 'jazz' } })
- 
+
+      fireEvent.change(genreSelect, {
+        target: { value: 'jazz' }
+      })
+
       expect(genreSelect.value).toBe('jazz')
     })
- 
-    it('shows a sound category dropdown for each selected sound', () => {
+
+    it('Sample roles can be adjusted', () => {
       renderParameters()
-      // sound category fieldset may not exist on all branches yet
-      const sound1Label = screen.queryByLabelText(twoSounds[0].name)
-      if (!sound1Label) return
-      const sound2Label = screen.queryByLabelText(twoSounds[1].name)
-      expect(sound1Label).toBeDefined()
-      expect(sound2Label).toBeDefined()
-    })
- 
-    it('changing a sound category calls setSoundCategory on the session', () => {
-      renderParameters()
-      const sound1Select = screen.queryByLabelText(twoSounds[0].name)
-      if (!sound1Select) return // feature not on this branch yet
- 
-      fireEvent.change(sound1Select, { target: { value: 'ambient' } })
- 
-      expect(mockSetSoundCategory).toHaveBeenCalledWith(twoSounds[0].id, 'ambient')
+      const ceramicSelect = screen.getByLabelText('Ceramic tap')
+      expect(screen.getByLabelText('Keys on the counter')).toBeDefined()
+
+      fireEvent.change(ceramicSelect, {
+        target: { value: 'ambient' }
+      })
+
+      expect(mockSetSoundCategory).toHaveBeenCalledWith('ceramic', 'ambient')
     })
   })
- 
+
   describe('Generate beat', () => {
     it('renders the Generate beat button', () => {
       renderParameters()
-      const generateBtn = screen.getByRole('button', { name: /generate beat/i })
-      expect(generateBtn).toBeDefined()
-      expect(generateBtn.disabled).toBe(false)
+      expect(generateButton().disabled).toBe(false)
     })
- 
-    it('clicking Generate sends the request to beatService.generate', async () => {
+
+    it('clicking Generate sends the right request to beatService.generate', async () => {
       renderParameters()
-      const generateBtn = screen.getByRole('button', { name: /generate beat/i })
- 
-      fireEvent.click(generateBtn)
- 
+      fireEvent.click(generateButton())
+
       await waitFor(() => {
         expect(mockGenerate).toHaveBeenCalledTimes(1)
       })
- 
-      // verify the API request includes the right data
+
       const callArgs = mockGenerate.mock.calls[0][0]
-      // different branches might structure the generate payload differently
-      if (callArgs && callArgs.sounds) {
-        expect(callArgs.sounds.length).toBe(2)
-      }
-      if (callArgs && callArgs.parameters) {
-        expect(callArgs.parameters.tempo).toBe(120)
-        expect(callArgs.parameters.genre).toBe('electronic')
-      }
+
+      expect(callArgs.sounds).toEqual([
+        { soundId: 'ceramic', category: 'percussion' },
+        { soundId: 'keys', category: 'percussion' },
+      ])
+
+      expect(callArgs.parameters).toEqual({
+        tempo: 120,
+        genre: 'electronic',
+        durationSeconds: 10
+      })
+
+      expect(callArgs.guest).toBe(false)
+      expect(callArgs.title).toBeUndefined()
     })
- 
-    it('changing tempo then generating sends the updated tempo', async () => {
+
+    it('changing tempo, duration, and genre sends the updated values', async () => {
       renderParameters()
-      const slider = screen.getByRole('slider', { name: /tempo/i })
-      fireEvent.change(slider, { target: { value: '175' } })
- 
-      const generateBtn = screen.getByRole('button', { name: /generate beat/i })
-      fireEvent.click(generateBtn)
- 
+
+      fireEvent.change(screen.getByRole('slider', { name: /tempo/i }), {
+        target: { value: '175' }
+      })
+
+      fireEvent.change(screen.getByRole('slider', { name: /beat duration/i }), {
+        target: { value: '25' }
+      })
+
+      fireEvent.change(screen.getByLabelText(/style \/ genre/i), {
+        target: { value: 'jazz' }
+      })
+
+      fireEvent.click(generateButton())
+
       await waitFor(() => {
         expect(mockGenerate).toHaveBeenCalledTimes(1)
       })
- 
-      const tempoArgs = mockGenerate.mock.calls[0][0]
-      if (tempoArgs && tempoArgs.parameters) {
-        expect(tempoArgs.parameters.tempo).toBe(175)
-      }
+
+      expect(mockGenerate.mock.calls[0][0].parameters).toEqual({
+        tempo: 175,
+        genre: 'jazz',
+        durationSeconds: 25
+      })
     })
- 
-    it('changing genre then generating sends the updated genre', async () => {
+
+    it('typed beat name gets sent as the title (trimmed)', async () => {
       renderParameters()
-      const genreSelect = screen.getByLabelText(/style \/ genre/i)
-      fireEvent.change(genreSelect, { target: { value: 'jazz' } })
- 
-      const generateBtn = screen.getByRole('button', { name: /generate beat/i })
-      fireEvent.click(generateBtn)
- 
+
+      fireEvent.change(screen.getByLabelText(/beat name/i), {
+        target: { value: '  kitchen jam  ' }
+      })
+
+      fireEvent.click(generateButton())
+
       await waitFor(() => {
         expect(mockGenerate).toHaveBeenCalledTimes(1)
       })
- 
-      const genreArgs = mockGenerate.mock.calls[0][0]
-      if (genreArgs && genreArgs.parameters) {
-        expect(genreArgs.parameters.genre).toBe('jazz')
-      }
+
+      expect(mockGenerate.mock.calls[0][0].title).toBe('kitchen jam')
     })
- 
-    it('generate request includes the correct sound IDs and categories', async () => {
-      renderParameters()
- 
-      const generateBtn = screen.getByRole('button', { name: /generate beat/i })
-      fireEvent.click(generateBtn)
- 
+
+    it('blocks generation when fewer than 2 sounds are percussion', async () => {
+      renderParameters({
+        soundCategories: { ceramic: 'percussion', keys: 'melodic' }
+      })
+
+      fireEvent.click(generateButton())
+
+      const alert = await screen.findByRole('alert')
+      expect(alert.textContent).toMatch(/at least two sounds as percussion/i)
+      expect(mockGenerate).not.toHaveBeenCalled()
+    })
+
+    it('a single sound needs to be percussion before generating', async () => {
+      renderParameters({
+        selectedSounds: [twoSounds[0]],
+        soundCategories: { ceramic: 'melodic' }
+      })
+
+      fireEvent.click(generateButton())
+
+      const alert = await screen.findByRole('alert')
+      expect(alert.textContent).toMatch(/classify the selected sound as percussion/i)
+      expect(mockGenerate).not.toHaveBeenCalled()
+    })
+
+    it('guest users send guest: true and their beat gets saved for claiming later', async () => {
+      mockGenerate.mockResolvedValue({
+        id: 'beat-guest',
+        status: 'queued',
+        guestToken: 'tok-1'
+      })
+
+      renderParameters({
+        mode: 'guest',
+        guest: true,
+        member: false
+      })
+
+      fireEvent.click(generateButton())
+
       await waitFor(() => {
         expect(mockGenerate).toHaveBeenCalledTimes(1)
       })
- 
-      const callArgs = mockGenerate.mock.calls[0][0]
-      if (callArgs && callArgs.sounds) {
-        const sentSounds = callArgs.sounds
-        expect(sentSounds[0].soundId).toBe(twoSounds[0].id)
-        expect(sentSounds[0].category).toBe('percussion')
-        expect(sentSounds[1].soundId).toBe(twoSounds[1].id)
-        expect(sentSounds[1].category).toBe('melodic')
-      }
+
+      expect(mockGenerate.mock.calls[0][0].guest).toBe(true)
+
+      expect(mockSetPendingGuestBeat).toHaveBeenCalledWith({
+        id: 'beat-guest',
+        token: 'tok-1'
+      })
     })
- 
+
+    it('guest hitting the hourly limit gets an error with a sign in link', async () => {
+      mockGenerate.mockRejectedValue(
+        new ApiError(
+          429,
+          'Guest limit reached. Sign in to keep generating.',
+          '/beats'
+        )
+      )
+
+      renderParameters({
+        mode: 'guest',
+        guest: true,
+        member: false
+      })
+
+      fireEvent.click(generateButton())
+
+      const alert = await screen.findByRole('alert')
+      const link = within(alert).getByRole('link', { name: /sign in/i })
+
+      expect(link.getAttribute('href')).toBe('/login?returnTo=%2Fparameters')
+    })
+
     it('generate button is disabled while generating', async () => {
-      // make generate hang so we can check disabled state
       mockGenerate.mockReturnValue(new Promise(() => {}))
       renderParameters()
- 
-      const generateBtn = screen.getByRole('button', { name: /generate beat/i })
-      fireEvent.click(generateBtn)
- 
-      await waitFor(() => {
-        const btn = screen.getByRole('button', { name: /generating/i })
-        expect(btn.disabled).toBe(true)
-      })
+
+      fireEvent.click(generateButton())
+
+      const btn = await screen.findByRole('button', { name: /generating/i })
+      expect(btn.disabled).toBe(true)
     })
- 
+
     it('shows an error message when beat generation fails', async () => {
-      mockGenerate.mockRejectedValueOnce(new Error('Server timed out'))
+      mockGenerate.mockRejectedValue(new Error('Server timed out'))
       renderParameters()
- 
-      const generateBtn = screen.getByRole('button', { name: /generate beat/i })
-      fireEvent.click(generateBtn)
- 
-      await waitFor(() => {
-        const errorMsg = screen.getByRole('alert')
-        expect(errorMsg.textContent).toContain('Server timed out')
-      })
+
+      fireEvent.click(generateButton())
+
+      const alert = await screen.findByRole('alert')
+      expect(alert.textContent).toContain('Server timed out')
     })
- 
-    it('calls setGeneratedBeatId after successful generation', async () => {
+
+    it('after generating it saves the beat id and opens the output page for that beat', async () => {
       renderParameters()
- 
-      const generateBtn = screen.getByRole('button', { name: /generate beat/i })
-      fireEvent.click(generateBtn)
- 
+      fireEvent.click(generateButton())
+
       await waitFor(() => {
         expect(mockSetGeneratedBeatId).toHaveBeenCalledWith('beat-123')
       })
+
+      await waitFor(() => {
+        expect(mockGetOutput).toHaveBeenCalled()
+      })
+
+      expect(mockGetOutput.mock.calls[0][0]).toBe('beat-123')
+
+      expect(
+        screen.queryByRole('heading', { name: /set beat parameters/i })
+      ).toBeNull()
     })
   })
- 
+
   describe('Session summary sidebar', () => {
+    const summary = () => screen.getByText('Your settings').closest('aside')
+
     it('displays the number of selected sounds in the summary', () => {
       renderParameters()
-      const summaryRows = screen.getAllByText('2')
-      // "2" appears in the workflow nav and in the summary, just check it exists
-      expect(summaryRows.length).toBeGreaterThanOrEqual(1)
+
+      const soundsRow = within(summary())
+        .getByText('Sounds')
+        .closest('.summary-row')
+
+      expect(within(soundsRow).getByText('2')).toBeDefined()
     })
- 
-    it('displays the current tempo in the summary', () => {
+
+    it('displays the current tempo, duration, and genre in the summary', () => {
       renderParameters()
-      expect(screen.getByText('120 BPM')).toBeDefined()
+      expect(within(summary()).getByText('120 BPM')).toBeDefined()
+      expect(within(summary()).getByText('10 seconds')).toBeDefined()
+      expect(within(summary()).getByText('electronic')).toBeDefined()
     })
- 
-    it('displays the current genre in the summary', () => {
+
+    it('summary shows the typed beat name, or Untitled beat if empty', () => {
       renderParameters()
-      expect(screen.getByText('electronic')).toBeDefined()
+
+      expect(within(summary()).getByText('Untitled beat')).toBeDefined()
+
+      fireEvent.change(screen.getByLabelText(/beat name/i), {
+        target: { value: 'kitchen jam' }
+      })
+
+      expect(within(summary()).getByText('kitchen jam')).toBeDefined()
     })
   })
- 
+
   describe('Navigation', () => {
     it.todo("Clicking '1' brings us back to selection screen from screen 2")
     it.todo("Clicking 'make a beat' brings us back to selection screen from screen 2")
-    it.todo("Clicking 'generate' brings us to screen 3")
     it.todo("Clicking '3' brings us to screen 3")
- 
-    it('has a Back to sounds link pointing to the library', () => {
+
+    it("Clicking 'back' brings us back to selection screen from screen 2", async () => {
       renderParameters()
+
       const backLink = screen.getByRole('link', { name: /back to sounds/i })
-      expect(backLink).toBeDefined()
       expect(backLink.getAttribute('href')).toBe('/library')
+
+      fireEvent.click(backLink)
+
+      expect(
+        await screen.findByRole('heading', { name: /select your sounds/i })
+      ).toBeDefined()
+    })
+
+    it("Clicking 'generate' brings us to screen 3", async () => {
+      renderParameters()
+      fireEvent.click(generateButton())
+
+      await waitFor(() => {
+        expect(
+          screen.queryByRole('heading', { name: /set beat parameters/i })
+        ).toBeNull()
+      })
+
+      expect(mockGetOutput).toHaveBeenCalled()
     })
   })
 })
- 

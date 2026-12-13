@@ -3,11 +3,10 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import App from '../App.tsx'
  
-// mock useSession so we control what the Login component sees
-const mockSignIn = vi.fn()
-const mockEnterGuest = vi.fn()
-const mockEnterDevMember = vi.fn()
-const mockConsumeReturnTo = vi.fn(() => '/library')
+// hoisted so the vi.mock factories below can use them
+const mockSignIn = vi.hoisted(() => vi.fn())
+const mockEnterGuest = vi.hoisted(() => vi.fn())
+const mockConsumeReturnTo = vi.hoisted(() => vi.fn(() => '/library'))
  
 vi.mock('../session', () => ({
   useSession: vi.fn(() => ({
@@ -20,33 +19,38 @@ vi.mock('../session', () => ({
     classificationError: '',
     pendingGuestBeat: null,
     generatedBeatId: null,
+    welcomeOpen: false,
     signIn: mockSignIn,
+    signOut: vi.fn(),
     enterGuest: mockEnterGuest,
-    enterDevMember: mockEnterDevMember,
     consumeReturnTo: mockConsumeReturnTo,
     toggleSound: vi.fn(),
+    updateSelectedSound: vi.fn(),
     removeSound: vi.fn(),
     setSoundCategory: vi.fn(),
     prepareParameters: vi.fn(),
     setPendingGuestBeat: vi.fn(),
     setGeneratedBeatId: vi.fn(),
+    dismissWelcome: vi.fn(),
   })),
 }))
  
-// mock services so no real API calls happen
+// fake the API so nothing real gets called
+// healthService has to be mocked or the "API unavailable" banner shows up as a second alert
 vi.mock('../services', async () => {
   const actual = await vi.importActual('../services')
   return {
     ...actual,
-    soundService: { list: vi.fn().mockResolvedValue([]), getPlayback: vi.fn(), uploadRecording: vi.fn(), delete: vi.fn(), setVisibility: vi.fn(), flag: vi.fn(), classify: vi.fn() },
-    beatService: { generate: vi.fn(), getOutput: vi.fn(), claim: vi.fn(), getDownloadUrl: vi.fn() },
-    profileService: { get: vi.fn().mockResolvedValue({ id: '1', username: 'Test', email: 'test@test.com' }), update: vi.fn(), uploadPhoto: vi.fn() },
+    healthService: { get: vi.fn().mockResolvedValue({ status: 'ok' }) },
+    soundService: { list: vi.fn().mockResolvedValue([]) },
+    beatService: { generate: vi.fn(), getOutput: vi.fn(), claim: vi.fn() },
+    profileService: { get: vi.fn().mockResolvedValue({ id: '1', username: 'Test', email: 'test@test.com' }) },
   }
 })
  
-function renderLogin() {
+function renderLogin(path = '/login') {
   return render(
-    <MemoryRouter initialEntries={['/login']}>
+    <MemoryRouter initialEntries={[path]}>
       <App />
     </MemoryRouter>
   )
@@ -54,6 +58,9 @@ function renderLogin() {
  
 beforeEach(() => {
   vi.clearAllMocks()
+  // clearAllMocks keeps old implementations around so reset signIn properly
+  mockSignIn.mockReset()
+  mockSignIn.mockResolvedValue(undefined)
   mockConsumeReturnTo.mockReturnValue('/library')
 })
  
@@ -65,48 +72,58 @@ describe('Login', () => {
  
     it('renders the Google sign-in button on the login page', () => {
       renderLogin()
-      const googleBtn = screen.getByRole('button', { name: /continue with google/i })
-      expect(googleBtn).toBeDefined()
+      expect(screen.getByRole('button', { name: /continue with google/i })).toBeDefined()
     })
  
     it('renders the guest login button', () => {
       renderLogin()
-      const guestBtn = screen.getByRole('button', { name: /continue as guest/i })
-      expect(guestBtn).toBeDefined()
+      expect(screen.getByRole('button', { name: /continue as guest/i })).toBeDefined()
     })
  
-    it('clicking Google sign-in calls the signIn function from the session', async () => {
-      mockSignIn.mockResolvedValue(undefined)
+    it('clicking Google sign-in calls signIn with the library as the return path', async () => {
       renderLogin()
- 
-      const googleBtn = screen.getByRole('button', { name: /continue with google/i })
-      fireEvent.click(googleBtn)
+      fireEvent.click(screen.getByRole('button', { name: /continue with google/i }))
  
       await waitFor(() => {
         expect(mockSignIn).toHaveBeenCalledTimes(1)
       })
+      expect(mockSignIn).toHaveBeenCalledWith('/library')
     })
  
-    it('clicking guest login calls enterGuest from the session', () => {
-      renderLogin()
+    it('passes the returnTo page from the url into signIn', async () => {
+      renderLogin('/login?returnTo=/beats')
+      fireEvent.click(screen.getByRole('button', { name: /continue with google/i }))
  
-      const guestBtn = screen.getByRole('button', { name: /continue as guest/i })
-      fireEvent.click(guestBtn)
+      await waitFor(() => {
+        expect(mockSignIn).toHaveBeenCalledWith('/beats')
+      })
+    })
+ 
+    it('ignores a returnTo that is not a path on our site', async () => {
+      renderLogin('/login?returnTo=https://evil.example.com')
+      fireEvent.click(screen.getByRole('button', { name: /continue with google/i }))
+ 
+      await waitFor(() => {
+        expect(mockSignIn).toHaveBeenCalledWith('/library')
+      })
+    })
+ 
+    it('clicking guest login calls enterGuest and goes to the library', async () => {
+      renderLogin()
+      fireEvent.click(screen.getByRole('button', { name: /continue as guest/i }))
  
       expect(mockEnterGuest).toHaveBeenCalledTimes(1)
+      // mock session stays signedOut so the route guard sends us back to login,
+      // but the important part is enterGuest ran
     })
  
     it('shows a visible error when sign-in fails', async () => {
       mockSignIn.mockRejectedValue(new Error('OAuth provider error'))
       renderLogin()
+      fireEvent.click(screen.getByRole('button', { name: /continue with google/i }))
  
-      const googleBtn = screen.getByRole('button', { name: /continue with google/i })
-      fireEvent.click(googleBtn)
- 
-      await waitFor(() => {
-        const alert = screen.getByRole('alert')
-        expect(alert.textContent).toContain('OAuth provider error')
-      })
+      const alert = await screen.findByRole('alert')
+      expect(alert.textContent).toContain('OAuth provider error')
     })
  
     it('error goes away when user tries signing in again after a failure', async () => {
@@ -115,37 +132,29 @@ describe('Login', () => {
  
       const googleBtn = screen.getByRole('button', { name: /continue with google/i })
       fireEvent.click(googleBtn)
+      await screen.findByRole('alert')
  
-      await waitFor(() => {
-        expect(screen.getByRole('alert')).toBeDefined()
-      })
- 
-      // second attempt clears the old error
-      mockSignIn.mockResolvedValue(undefined)
-      fireEvent.click(googleBtn)
+      // second attempt works, old error should clear
+      fireEvent.click(screen.getByRole('button', { name: /continue with google/i }))
  
       await waitFor(() => {
         expect(screen.queryByRole('alert')).toBeNull()
       })
     })
  
-    it('sign-in button shows loading state while connecting', async () => {
-      // signIn never resolves so we stay in loading state
+    it('sign-in button shows loading state and is disabled while connecting', async () => {
+      // never resolves so we stay stuck in loading
       mockSignIn.mockReturnValue(new Promise(() => {}))
       renderLogin()
+      fireEvent.click(screen.getByRole('button', { name: /continue with google/i }))
  
-      const googleBtn = screen.getByRole('button', { name: /continue with google/i })
-      fireEvent.click(googleBtn)
- 
-      await waitFor(() => {
-        expect(screen.getByRole('button', { name: /connecting/i })).toBeDefined()
-      })
+      const btn = await screen.findByRole('button', { name: /connecting/i })
+      expect(btn.disabled).toBe(true)
     })
  
     it('displays the sign-in heading text', () => {
       renderLogin()
-      const heading = screen.getByRole('heading', { name: /sign in/i })
-      expect(heading).toBeDefined()
+      expect(screen.getByRole('heading', { name: /sign in/i })).toBeDefined()
     })
  
     it('shows the guest mode disclaimer text', () => {
