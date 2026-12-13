@@ -14,7 +14,7 @@
 
 ChatGPT 6 Astra on Medium -- Plan mode for the first prompt, and no other modifications on other prompts.
 
-21,338,496 input, 96,585 output, coming to $31.88. However, I was able to do this with my $20 a month Pro plan, consuming only 43.9% of my weekly limit.
+ESTIMATED 21,338,496 input, 96,585 output, coming to $31.88. However, I was able to do this with my $20 a month Pro plan, consuming only 43.9% of my weekly limit.
 
 ## Chat Log (I have included all tool calls as well)
 

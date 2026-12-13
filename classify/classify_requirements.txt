@@ -9,3 +9,5 @@ scikit-learn>=1.2.0
 scipy>=1.10.0
 librosa>=0.10.0
 soundfile>=0.12.0
+# Bundled decoder used by encore_audio.audio_io for browser-recorded WAV files.
+imageio-ffmpeg>=0.5.1,<1

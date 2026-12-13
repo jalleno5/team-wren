@@ -6,7 +6,7 @@ plus 5-role musical role suggestions.
 
 Run:
     pip install fastapi uvicorn python-multipart httpx
-    uvicorn classify_server:app --host 0.0.0.0 --port 8000
+    uvicorn classify_server:app --host 127.0.0.1 --port 8001
 
 """
 import os
@@ -89,4 +89,4 @@ def health():
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    uvicorn.run(app, host="127.0.0.1", port=8001)

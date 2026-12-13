@@ -8,10 +8,19 @@ export class HttpError extends Error {
     }
 }
 
+// biggest json body we accept, files go straight to supabase storage so real requests are tiny
+const MAX_BODY_BYTES = 1024 * 1024  // 1 MB
+
 // request body arrives in chunks so this turns the JSON text into a JS object
 export async function readJsonBody(request) {
     let text = ''
-    for await (const chunk of request) text += chunk
+    let size = 0
+    for await (const chunk of request) {
+        // stop reading once it's too big so nobody can fill up the server's memory
+        size += chunk.length
+        if (size > MAX_BODY_BYTES) throw new HttpError(413, 'Request body is too large')
+        text += chunk
+    }
     if (!text) return {}
     try {
         return JSON.parse(text)
